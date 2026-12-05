@@ -1,0 +1,111 @@
+{extend name="public/admin_layout" /}
+
+{block name="content"}
+<div class="container-fluid py-4">
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0"><i class="bi bi-journal-text me-2"></i>炒股笔记管理</h5>
+        </div>
+        <div class="card-body">
+            <form method="get" action="{:url('admin.trading-notes/index')}" class="mb-3">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label form-label-sm">搜索</label>
+                        <input type="text" class="form-control form-control-sm" name="keyword" value="{$keyword}" placeholder="标题/内容/股票代码/名称">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label form-label-sm">状态</label>
+                        <select class="form-select form-select-sm" name="status">
+                            <option value="">全部</option>
+                            <option value="1" {if condition="$filterStatus == '1'"}selected{/if}>已发布</option>
+                            <option value="0" {if condition="$filterStatus == '0'"}selected{/if}>草稿</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label form-label-sm">用户</label>
+                        <select class="form-select form-select-sm" name="user_id">
+                            <option value="">全部用户</option>
+                            {foreach name="users" item="uid"}
+                            <option value="{$uid}" {if condition="$filterUser == $uid"}selected{/if}>{if condition="isset($userInfo[$uid])"}{$userInfo[$uid]}{else/}用户{$uid}{/if}</option>
+                            {/foreach}
+                        </select>
+                    </div>
+                    <div class="col-md-1">
+                        <label class="form-label form-label-sm">&nbsp;</label>
+                        <button type="submit" class="btn btn-sm btn-primary w-100">筛选</button>
+                    </div>
+                    <div class="col-md-1">
+                        <label class="form-label form-label-sm">&nbsp;</label>
+                        <a href="{:url('admin.trading-notes/index')}" class="btn btn-sm btn-outline-secondary w-100 d-block text-center pt-1 pb-1">重置</a>
+                    </div>
+                </div>
+            </form>
+
+            <div class="table-responsive">
+                <table class="table table-hover table-striped table-sm align-middle mb-0" style="font-size:13px;">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="text-center">#</th>
+                            <th>用户</th>
+                            <th>股票</th>
+                            <th>标题</th>
+                            <th>标签</th>
+                            <th class="text-center">状态</th>
+                            <th>创建时间</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {foreach name="list" item="row"}
+                        <tr>
+                            <td class="text-center text-muted">{$key + 1}</td>
+                            <td>{if condition="isset($userInfo[row.user_id])"}{$userInfo[row.user_id]}{else/}用户{$row.user_id}{/if}</td>
+                            <td>
+                                {if condition="$row.stock_code"}
+                                <span class="badge bg-info text-white me-1">{$row.stock_code}</span>{/if}
+                                {$row.stock_name|default='-'}
+                            </td>
+                            <td>
+                                <strong>{$row.title|default='(无标题)'}</strong><br>
+                                <small class="text-muted">{:mb_substr(strip_tags($row.content), 0, 50)}</small>
+                            </td>
+                            <td>
+                                {if condition="$row.tags"}
+                                {php}$tagArr = explode(',', $row.tags);{/php}
+                                {foreach name="tagArr" item="t"}
+                                <span class="badge bg-light text-dark me-1" style="font-size:11px;">{$t}</span>
+                                {/foreach}
+                                {else /}<small class="text-muted">-</small>{/if}
+                            </td>
+                            <td class="text-center">
+                                {if condition="$row.status == 1"}
+                                <span class="badge bg-success">已发布</span>
+                                {else /}
+                                <span class="badge bg-warning text-dark">草稿</span>
+                                {/if}
+                            </td>
+                            <td><small>{$row.created_at}</small></td>
+                        </tr>
+                        {/foreach}
+                        {if condition="$list->isEmpty()"}
+                        <tr>
+                            <td colspan="7" class="text-center py-5 text-muted">
+                                <i class="bi bi-journal-x fs-1 d-block mb-2"></i>
+                                暂无炒股笔记记录
+                            </td>
+                        </tr>
+                        {/if}
+                    </tbody>
+                </table>
+            </div>
+
+            {if condition="$list->render() != '' && !$list->isEmpty()"}
+            <div class="d-flex justify-content-between align-items-center mt-3">
+                <div class="text-muted small">共 <strong>{$total}</strong> 条记录</div>
+                <div>{$list->render()|raw}</div>
+            </div>
+            {/if}
+        </div>
+    </div>
+</div>
+<style>.form-label-sm{font-size:12px;margin-bottom:2px}.table th{white-space:nowrap;font-size:12px;font-weight:600}</style>
+{/block}

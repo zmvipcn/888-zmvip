@@ -1,0 +1,271 @@
+{extend name="public/admin_layout" /}
+
+{block name="content"}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="mb-0"><i class="bi bi-question-circle me-2"></i>用户帮助管理</h4>
+    <div>
+        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addCategoryModal">
+            <i class="bi bi-plus-lg me-1"></i>添加分类
+        </button>
+        <button type="button" class="btn btn-success btn-sm ms-2" data-bs-toggle="modal" data-bs-target="#addDocModal">
+            <i class="bi bi-file-earmark-plus me-1"></i>添加帮助文档
+        </button>
+    </div>
+</div>
+
+{if condition="$error"}
+<div class="alert alert-danger alert-dismissible fade show" role="alert">
+    {$error}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{/if}
+{if condition="$success"}
+<div class="alert alert-success alert-dismissible fade show" role="alert">
+    {$success}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{/if}
+
+<div class="row">
+    <div class="col-lg-3 mb-4">
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h6 class="mb-0"><i class="bi bi-folder me-1"></i>帮助分类</h6>
+            </div>
+            <div class="card-body p-0">
+                {if condition="!empty($categories)"}
+                <div class="list-group list-group-flush">
+                    {foreach name="categories" item="cat"}
+                    <div class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+                        <span><i class="bi bi-folder-fill text-warning me-2"></i>{$cat.name}</span>
+                        <div class="d-flex gap-1">
+                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="document.getElementById('editCatId').value={$cat.id};document.getElementById('editCatName').value='{$cat.name}';new bootstrap.Modal(document.getElementById('editCategoryModal')).show()">编辑</button>
+                            <form method="post" action="/admin/help" style="display:inline;margin:0" onsubmit="return confirm('确定删除该分类？分类下的所有帮助文档也将被删除！')">
+                                <input type="hidden" name="action" value="delete_category">
+                                <input type="hidden" name="id" value="{$cat.id}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">删除</button>
+                            </form>
+                        </div>
+                    </div>
+                    {/foreach}
+                </div>
+                {else}
+                <div class="text-center text-muted py-4">
+                    <small>暂无分类，请添加</small>
+                </div>
+                {/if}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-9 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="bi bi-book me-1"></i>帮助文档列表</h6>
+            </div>
+            <div class="card-body p-0">
+                {if condition="!empty($docs)"}
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width:50px">ID</th>
+                                <th>分类</th>
+                                <th>标题</th>
+                                <th>内容摘要</th>
+                                <th>状态</th>
+                                <th>创建时间</th>
+                                <th style="width:180px">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {foreach name="docs" item="doc"}
+                            <tr>
+                                <td>{$doc.id}</td>
+                                <td><span class="badge bg-secondary">{$doc.category_name|default='未分类'}</span></td>
+                                <td><strong>{$doc.title}</strong></td>
+                                <td class="text-muted small" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{$doc.content|default=''|mb_substr=0,50}</td>
+                                <td>
+                                    {if $doc['status'] == 1}
+                                    <span class="badge bg-success">启用</span>
+                                    {else}
+                                    <span class="badge bg-secondary">禁用</span>
+                                    {/if}
+                                </td>
+                                <td><small>{$doc.created_at}</small></td>
+                                <td>
+                                    <div class="d-flex gap-1 flex-wrap">
+                                        <button type="button" class="btn btn-sm btn-outline-info" data-edit-id="{$doc.id}" data-edit-cat="{$doc.category_id|default=0}" data-edit-title="{$doc.title}" onclick="openEditDoc(this)">编辑</button>
+                                        <input type="hidden" id="docContent_{$doc.id}" value="{$doc.content|default=''}">
+                                        <form method="post" action="/admin/help" style="display:inline;margin:0">
+                                            <input type="hidden" name="action" value="move_doc">
+                                            <input type="hidden" name="id" value="{$doc.id}">
+                                            <input type="hidden" name="direction" value="up">
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary" title="上移">↑</button>
+                                        </form>
+                                        <form method="post" action="/admin/help" style="display:inline;margin:0">
+                                            <input type="hidden" name="action" value="move_doc">
+                                            <input type="hidden" name="id" value="{$doc.id}">
+                                            <input type="hidden" name="direction" value="down">
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary" title="下移">↓</button>
+                                        </form>
+                                        <form method="post" action="/admin/help" style="display:inline;margin:0" onsubmit="return confirm('确定删除该帮助文档？')">
+                                            <input type="hidden" name="action" value="delete_doc">
+                                            <input type="hidden" name="id" value="{$doc.id}">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">删除</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                            {/foreach}
+                        </tbody>
+                    </table>
+                </div>
+                {else}
+                <div class="text-center text-muted py-5">
+                    <i class="bi bi-journal fs-1"></i>
+                    <p class="mt-2">暂无帮助文档</p>
+                </div>
+                {/if}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="addCategoryModal" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <form method="post" action="/admin/help">
+            <input type="hidden" name="action" value="add_category">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title">添加帮助分类</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small">分类名称 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-sm" name="name" placeholder="请输入分类名称" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-sm btn-primary">保存</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="editCategoryModal" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <form method="post" action="/admin/help">
+            <input type="hidden" name="action" value="edit_category">
+            <input type="hidden" name="id" id="editCatId">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title">编辑帮助分类</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small">分类名称 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-sm" id="editCatName" name="name" placeholder="请输入分类名称" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-sm btn-primary">保存</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="editDocModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="post" action="/admin/help">
+            <input type="hidden" name="action" value="edit_doc">
+            <input type="hidden" name="id" id="editDocId">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title">编辑帮助文档</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small">所属分类</label>
+                        <select class="form-select form-select-sm" id="editDocCatId" name="category_id">
+                            <option value="0">-- 未分类 --</option>
+                            {foreach name="categories" item="cat"}
+                            <option value="{$cat.id}">{$cat.name}</option>
+                            {/foreach}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">标题 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-sm" id="editDocTitle" name="title" placeholder="请输入标题" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">内容</label>
+                        <textarea class="form-control form-control-sm" id="editDocContent" name="content" rows="6" placeholder="请输入帮助内容（支持HTML）"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-sm btn-primary">保存</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="addDocModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="post" action="/admin/help">
+            <input type="hidden" name="action" value="add_doc">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title">添加帮助文档</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small">所属分类</label>
+                        <select class="form-select form-select-sm" name="category_id">
+                            <option value="0">-- 未分类 --</option>
+                            {foreach name="categories" item="cat"}
+                            <option value="{$cat.id}">{$cat.name}</option>
+                            {/foreach}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">标题 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-sm" name="title" placeholder="请输入标题" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">内容</label>
+                        <textarea class="form-control form-control-sm" name="content" rows="5" placeholder="请输入帮助内容（支持HTML）"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-sm btn-primary">保存</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+function openEditDoc(btn) {
+    var id = btn.dataset.editId;
+    document.getElementById('editDocId').value = id;
+    document.getElementById('editDocCatId').value = btn.dataset.editCat;
+    document.getElementById('editDocTitle').value = btn.dataset.editTitle;
+    document.getElementById('editDocContent').value = document.getElementById('docContent_' + id).value;
+    new bootstrap.Modal(document.getElementById('editDocModal')).show();
+}
+</script>
+{/block}

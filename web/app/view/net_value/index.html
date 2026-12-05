@@ -1,0 +1,363 @@
+{extend name="public/layout" /}
+{block name="content"}
+<div class="row mb-4">
+    <div class="col-md-4 mb-3">
+        <div class="stat-card">
+            <div class="stat-label">当前净值</div>
+            <div class="stat-value text-primary">{:number_format($latestNetValue['net_value'] ?? 0, 5)}</div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-3">
+        <div class="stat-card">
+            <div class="stat-label">当前份额</div>
+            <div class="stat-value">{:formatMoney($latestNetValue['total_shares'] ?? 0, 2)} 份</div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-3">
+        <div class="stat-card">
+            <div class="stat-label">总资产</div>
+            <div class="stat-value">¥{:formatMoney($latestNetValue['total_asset'] ?? 0)}</div>
+        </div>
+    </div>
+</div>
+
+<!-- 净值走势图 -->
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="bi bi-graph-up"></i> 净值走势图</h5>
+        <div class="btn-group btn-group-sm" role="group">
+            <button type="button" class="btn btn-outline-primary period-btn" data-period="1m">近1月</button>
+            <button type="button" class="btn btn-outline-primary period-btn" data-period="3m">近3月</button>
+            <button type="button" class="btn btn-primary period-btn active" data-period="6m">近6月</button>
+            <button type="button" class="btn btn-outline-primary period-btn" data-period="1y">近1年</button>
+            <button type="button" class="btn btn-outline-primary period-btn" data-period="all">全部</button>
+        </div>
+    </div>
+    <div class="card-body">
+        <div style="height: 400px;">
+            <canvas id="netValueChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-list-ul"></i> 净值记录</h5>
+            </div>
+            <div class="card-body">
+                {if condition="!empty($netValues)"}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>日期</th>
+                                <th>净值</th>
+                                <th>份额</th>
+                                <th>总资产</th>
+                                <th>日涨跌</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {foreach name="netValues" item="nv"}
+                            <tr>
+                                <td>{$nv.value_date}</td>
+                                <td class="fw-bold">{:number_format($nv['net_value'], 5)}</td>
+                                <td>{:formatMoney($nv['total_shares'], 2)}</td>
+                                <td>¥{:formatMoney($nv['total_asset'])}</td>
+                                <td class="{:getChangeClass($nv['change_rate'] ?? 0)}">
+                                    {if condition="$nv['change_rate'] !== null"}
+                                    {:$nv['change_rate'] >= 0 ? '+' : ''}{:number_format($nv['change_rate'], 2)}%
+                                    {else}
+                                    -
+                                    {/if}
+                                </td>
+                            </tr>
+                            {/foreach}
+                        </tbody>
+                    </table>
+                </div>
+                
+                {include file="public/pagination" /}
+                {else}
+                <div class="text-center text-muted py-5">
+                    <i class="bi bi-currency-dollar fs-1"></i>
+                    <p class="mt-2">暂无净值记录</p>
+                    <p class="text-muted small">添加资金划转记录后将自动生成</p>
+                </div>
+                {/if}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-arrow-left-right"></i> 资金划转统计</h5>
+            </div>
+            <div class="card-body">
+                {if condition="!empty($transferStats)"}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>日期</th>
+                                <th>转入</th>
+                                <th>转出</th>
+                                <th>净额</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {foreach name="transferStats" item="stat"}
+                            <tr>
+                                <td>{$stat.transfer_date}</td>
+                                <td class="text-success">
+                                    {if condition="$stat['total_in'] > 0"}
+                                    +¥{:formatMoney($stat['total_in'])}
+                                    {else}
+                                    -
+                                    {/if}
+                                </td>
+                                <td class="text-danger">
+                                    {if condition="$stat['total_out'] > 0"}
+                                    -¥{:formatMoney($stat['total_out'])}
+                                    {else}
+                                    -
+                                    {/if}
+                                </td>
+                                <td class="{:getChangeClass($stat['net_amount'])}">
+                                    {:$stat['net_amount'] >= 0 ? '+' : ''}¥{:formatMoney($stat['net_amount'])}
+                                </td>
+                            </tr>
+                            {/foreach}
+                        </tbody>
+                    </table>
+                </div>
+                
+                {if condition="$transferPagination['total_pages'] > 1"}
+                <nav class="mt-3">
+                    <ul class="pagination justify-content-center flex-wrap">
+                        {if condition="$transferPagination['has_prev']"}
+                        <li class="page-item">
+                            <a class="page-link" href="?{$transferPageParam}={$transferPagination['current_page']-1}{$transferExtraParams}">上一页</a>
+                        </li>
+                        {else}
+                        <li class="page-item disabled">
+                            <span class="page-link">上一页</span>
+                        </li>
+                        {/if}
+                        
+                        {if condition="$transferPagination['current_page'] > 1"}
+                        <li class="page-item">
+                            <a class="page-link" href="?{$transferPageParam}=1{$transferExtraParams}">1</a>
+                        </li>
+                        {if condition="$transferPagination['current_page'] > 2"}
+                        <li class="page-item disabled">
+                            <span class="page-link">...</span>
+                        </li>
+                        {/if}
+                        {/if}
+                        
+                        <li class="page-item active">
+                            <span class="page-link">{$transferPagination['current_page']}</span>
+                        </li>
+                        
+                        {if condition="$transferPagination['current_page'] < $transferPagination['total_pages']"}
+                        {if condition="$transferPagination['current_page'] < $transferPagination['total_pages'] - 1"}
+                        <li class="page-item disabled">
+                            <span class="page-link">...</span>
+                        </li>
+                        {/if}
+                        <li class="page-item">
+                            <a class="page-link" href="?{$transferPageParam}={$transferPagination['total_pages']}{$transferExtraParams}">{$transferPagination['total_pages']}</a>
+                        </li>
+                        {/if}
+                        
+                        {if condition="$transferPagination['has_next']"}
+                        <li class="page-item">
+                            <a class="page-link" href="?{$transferPageParam}={$transferPagination['current_page']+1}{$transferExtraParams}">下一页</a>
+                        </li>
+                        {else}
+                        <li class="page-item disabled">
+                            <span class="page-link">下一页</span>
+                        </li>
+                        {/if}
+                        
+                        <li class="page-item">
+                            <div class="input-group input-group-sm" style="width: 120px;">
+                                <input type="number" class="form-control form-control-sm" id="gotoPageInput_transfer" min="1" max="{$transferPagination['total_pages']}" placeholder="页码" style="width: 60px;">
+                                <button class="btn btn-outline-primary" type="button" onclick="gotoPage_transfer({$transferPagination['total_pages']})">跳转</button>
+                            </div>
+                        </li>
+                    </ul>
+                    <p class="text-center text-muted small mb-0">共 {$transferPagination['total']} 条记录，第 {$transferPagination['current_page']}/{$transferPagination['total_pages']} 页</p>
+                </nav>
+                <script>
+                function gotoPage_transfer(maxPage) {
+                    var page = parseInt(document.getElementById('gotoPageInput_transfer').value);
+                    if (page >= 1 && page <= maxPage) {
+                        window.location.href = '?{$transferPageParam}=' + page + '{$transferExtraParams}';
+                    } else {
+                        alert('请输入有效的页码（1-' + maxPage + '）');
+                    }
+                }
+                </script>
+                {/if}
+                
+                {else}
+                <div class="text-center text-muted py-5">
+                    <i class="bi bi-arrow-left-right fs-1"></i>
+                    <p class="mt-2">暂无资金划转记录</p>
+                </div>
+                {/if}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+let netValueChart = null;
+
+function loadChart(period) {
+    fetch(`/net-value/getNetValueChart?period=${period}`, {
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+        .then(response => response.json())
+        .then(result => {
+            if (result.code === 0) {
+                renderChart(result.data);
+            }
+        });
+}
+
+function renderChart(data) {
+    const ctx = document.getElementById('netValueChart').getContext('2d');
+    
+    if (netValueChart) {
+        netValueChart.destroy();
+    }
+    
+    netValueChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: data.dates,
+            datasets: [
+                {
+                    label: '净值',
+                    data: data.net_values,
+                    borderColor: 'rgb(75, 192, 192)',
+                    backgroundColor: 'rgba(75, 192, 192, 0.1)',
+                    yAxisID: 'y',
+                    tension: 0.1,
+                    borderWidth: 1.5,
+                    pointRadius: 0,
+                    pointHoverRadius: 5
+                },
+                {
+                    label: '收益率(%)',
+                    data: data.returns,
+                    borderColor: 'rgb(255, 99, 132)',
+                    backgroundColor: 'rgba(255, 99, 132, 0.1)',
+                    yAxisID: 'y1',
+                    tension: 0.1,
+                    borderWidth: 1.5,
+                    pointRadius: 0,
+                    pointHoverRadius: 5
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+                mode: 'index',
+                intersect: false,
+            },
+            plugins: {
+                legend: {
+                    position: 'top',
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            let label = context.dataset.label || '';
+                            if (label) {
+                                label += ': ';
+                            }
+                            if (context.datasetIndex === 0) {
+                                label += Number(context.raw).toFixed(5);
+                            } else {
+                                label += Number(context.raw).toFixed(2) + '%';
+                            }
+                            return label;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    display: true,
+                    ticks: {
+                        maxTicksLimit: 10,
+                        maxRotation: 45,
+                        minRotation: 45
+                    }
+                },
+                y: {
+                    type: 'linear',
+                    display: true,
+                    position: 'left',
+                    title: {
+                        display: true,
+                        text: '净值'
+                    },
+                    ticks: {
+                        callback: function(value) {
+                            return value.toFixed(4);
+                        }
+                    }
+                },
+                y1: {
+                    type: 'linear',
+                    display: true,
+                    position: 'right',
+                    title: {
+                        display: true,
+                        text: '收益率(%)'
+                    },
+                    ticks: {
+                        callback: function(value) {
+                            return value.toFixed(2) + '%';
+                        }
+                    },
+                    grid: {
+                        drawOnChartArea: false,
+                    },
+                }
+            }
+        }
+    });
+}
+
+document.querySelectorAll('.period-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        document.querySelectorAll('.period-btn').forEach(b => {
+            b.classList.remove('btn-primary');
+            b.classList.add('btn-outline-primary');
+            b.classList.remove('active');
+        });
+        this.classList.remove('btn-outline-primary');
+        this.classList.add('btn-primary');
+        this.classList.add('active');
+        
+        loadChart(this.dataset.period);
+    });
+});
+
+loadChart('6m');
+</script>
+{/block}

@@ -1,0 +1,941 @@
+{extend name="public/layout" /}
+{block name="content"}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0"><i class="bi bi-wallet2 me-2"></i>资产总额</h4>
+</div>
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="stat-card">
+            <div class="stat-label">最新总资产</div>
+            <div class="stat-value text-primary" id="totalAsset">
+                ¥{:formatMoney($latestAsset['total_asset'] ?? 0)}
+            </div>
+            <small class="text-muted">记录日期：<span id="assetDate">{$latestAsset['asset_date'] ?? '-'}</span></small>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="stat-card">
+            <div class="stat-label">今日盈亏</div>
+            <div class="stat-value {:getChangeClass($latestAsset['daily_profit'] ?? 0)}" id="dailyProfit">
+                {if condition="!empty($latestAsset) && $latestAsset['daily_profit'] >= 0"}+{/if}¥{:formatMoney($latestAsset['daily_profit'] ?? 0)}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="stat-card">
+            <div class="stat-label">今日收益率</div>
+            <div class="stat-value {:getChangeClass($latestAsset['calculated_daily_rate'] ?? 0)}" id="dailyRate">
+                {if condition="!empty($latestAsset) && $latestAsset['calculated_daily_rate'] >= 0"}+{/if}{:formatPercent($latestAsset['calculated_daily_rate'] ?? 0)}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="stat-card">
+            <div class="stat-label">本月盈亏</div>
+            <div class="stat-value {:getChangeClass($latestAsset['monthly_profit'] ?? 0)}" id="monthlyProfit">
+                {if condition="!empty($latestAsset) && $latestAsset['monthly_profit'] >= 0"}+{/if}¥{:formatMoney($latestAsset['monthly_profit'] ?? 0)}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card border-0 shadow" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);">
+            <div class="card-body py-4">
+                <form method="post" class="row g-4 align-items-center">
+                    <input type="hidden" name="action" value="add_asset">
+                    <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                    <input type="hidden" name="cash" value="0">
+                    <input type="hidden" name="stock_value" value="0">
+                    <div class="col-auto">
+                        <label class="form-label mb-0 text-white fw-medium">📅 记录日期</label>
+                    </div>
+                    <div class="col-auto">
+                        <input type="date" class="form-control bg-white bg-opacity-25 border-0 text-white px-3 py-2" name="asset_date" value="{:date('Y-m-d')}" id="asset_date" required style="min-width:160px;">
+                    </div>
+                    <div class="col-auto">
+                        <label class="form-label mb-0 text-white fw-medium">💰 资产记录</label>
+                    </div>
+                    <div class="col-auto">
+                        <div class="input-group">
+                            <input type="number" step="0.01" class="form-control bg-white bg-opacity-25 border-0 text-white px-3 py-2" name="total_asset" placeholder="请输入金额" required style="min-width:160px;">
+                            <span class="input-group-text bg-white bg-opacity-25 border-0 text-white">元</span>
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <button type="submit" class="btn btn-light px-4 py-2 fw-medium">
+                            <i class="bi bi-plus-circle me-1"></i> 添加记录
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card border-0 shadow">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0"><i class="bi bi-list-ul text-primary me-2"></i>资产记录</h5>
+            </div>
+            <div class="card-body">
+                {if condition="!empty($assets)"}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="border-0 px-3 py-3">日期</th>
+                                <th class="border-0 px-3 py-3">总资产</th>
+                                <th class="border-0 px-3 py-3">净值</th>
+                                <th class="border-0 px-3 py-3">日盈亏</th>
+                                <th class="border-0 px-3 py-3">日收益率</th>
+                                <th class="border-0 px-3 py-3">上证指数</th>
+                                <th class="border-0 px-3 py-3 text-center">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {foreach name="assets" item="asset"}
+                            <tr>
+                                <td class="px-3 py-3">
+                                    <span class="fw-medium">{$asset.asset_date}</span>
+                                </td>
+                                <td class="px-3 py-3">
+                                    <span class="fs-5 fw-bold text-primary">¥{:formatMoney($asset['total_asset'])}</span>
+                                </td>
+                                <td class="px-3 py-3">
+                                    <span class="fw-medium">{:number_format($asset['net_value'] ?? 0, 5)}</span>
+                                </td>
+                                <td class="px-3 py-3">
+                                    {if condition="$asset['calculated_daily_profit'] > 0"}
+                                    <span class="badge bg-danger bg-opacity-10 text-danger px-3 py-2 fs-6">
+                                        <i class="bi bi-arrow-up-circle me-1"></i>+¥{:formatMoney($asset['calculated_daily_profit'])}
+                                    </span>
+                                    {elseif condition="$asset['calculated_daily_profit'] < 0"}
+                                    <span class="badge bg-success bg-opacity-10 text-success px-3 py-2 fs-6">
+                                        <i class="bi bi-arrow-down-circle me-1"></i>¥{:formatMoney($asset['calculated_daily_profit'])}
+                                    </span>
+                                    {else}
+                                    <span class="badge bg-secondary bg-opacity-10 text-dark px-3 py-2 fs-6">
+                                        <i class="bi bi-dash-circle me-1"></i>¥0.00
+                                    </span>
+                                    {/if}
+                                </td>
+                                <td class="px-3 py-3">
+                                    {if condition="$asset['calculated_daily_rate'] > 0"}
+                                    <span class="text-danger fw-medium">
+                                        <i class="bi bi-graph-up-arrow me-1"></i>+{:formatPercent($asset['calculated_daily_rate'])}
+                                    </span>
+                                    {elseif condition="$asset['calculated_daily_rate'] < 0"}
+                                    <span class="text-success fw-medium">
+                                        <i class="bi bi-graph-down-arrow me-1"></i>{:formatPercent($asset['calculated_daily_rate'])}
+                                    </span>
+                                    {else}
+                                    <span class="text-dark fw-medium">
+                                        <i class="bi bi-dash-circle me-1"></i>0.00%
+                                    </span>
+                                    {/if}
+                                </td>
+                                <td class="px-3 py-3">
+                                    {if condition="$asset['shanghai_index_rate'] !== null"}
+                                        {if condition="$asset['shanghai_index_rate'] > 0"}
+                                        <span class="text-danger fw-medium">
+                                            <i class="bi bi-graph-up me-1"></i>+{:formatPercent($asset['shanghai_index_rate'])}
+                                        </span>
+                                        {elseif condition="$asset['shanghai_index_rate'] < 0"}
+                                        <span class="text-success fw-medium">
+                                            <i class="bi bi-graph-down me-1"></i>{:formatPercent($asset['shanghai_index_rate'])}
+                                        </span>
+                                        {else}
+                                        <span class="text-dark fw-medium">
+                                            <i class="bi bi-dash-circle me-1"></i>0.00%
+                                        </span>
+                                        {/if}
+                                    {else}
+                                    <span class="text-muted">-</span>
+                                    {/if}
+                                </td>
+                                <td class="px-3 py-3 text-center">
+                                    <button type="button" class="btn btn-outline-danger btn-sm px-3" onclick="showDeletePasswordModal({$asset.id})">
+                                        <i class="bi bi-trash me-1"></i>删除
+                                    </button>
+                                </td>
+                            </tr>
+                            {/foreach}
+                        </tbody>
+                    </table>
+                </div>
+                
+                {include file="public/pagination" /}
+                {else}
+                <div class="text-center text-muted py-5">
+                    <i class="bi bi-wallet2 fs-1"></i>
+                    <p class="mt-2">暂无资产记录</p>
+                </div>
+                {/if}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 收益明细列表 -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card border-0 shadow">
+            <div class="card-header bg-white py-3">
+                <ul class="nav nav-tabs card-header-tabs" id="profitTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="day-tab" data-bs-toggle="tab" data-bs-target="#day" type="button" role="tab">
+                            <i class="bi bi-calendar-day me-1"></i>日收益
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="month-tab" data-bs-toggle="tab" data-bs-target="#month" type="button" role="tab">
+                            <i class="bi bi-calendar-month me-1"></i>月收益
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="year-tab" data-bs-toggle="tab" data-bs-target="#year" type="button" role="tab">
+                            <i class="bi bi-calendar-year me-1"></i>年收益
+                        </button>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-body">
+                <div class="tab-content" id="profitTabsContent">
+                    <!-- 日收益 -->
+                    <div class="tab-pane fade show active" id="day" role="tabpanel">
+                        {if condition="!empty($dailyProfitData)"}
+                        <div id="dayCalendarContainer">
+                            <div class="month-calendar" data-year="{$dailyProfitData.0.year}" data-month="{$dailyProfitData.0.month}">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="prevMonth"><i class="bi bi-chevron-left"></i></button>
+                                    <select class="form-select form-select-sm" id="monthSelect" style="width: auto;">
+                                        {foreach name="dailyProfitData" item="m"}
+                                        <option value="{$m.year}-{$m.month}" {:$m.year == $dailyProfitData.0.year && $m.month == $dailyProfitData.0.month ? 'selected' : ''}>{$m.year}年{$m.month}月</option>
+                                        {/foreach}
+                                    </select>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="nextMonth"><i class="bi bi-chevron-right"></i></button>
+                                </div>
+                                <table class="table table-bordered text-center mb-0" style="table-layout: fixed;">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th style="width: 16%;">一</th>
+                                            <th style="width: 16%;">二</th>
+                                            <th style="width: 16%;">三</th>
+                                            <th style="width: 16%;">四</th>
+                                            <th style="width: 16%;">五</th>
+                                            <th style="width: 20%;" class="table-warning">周</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="dayCalendarBody">
+                                        {foreach name="processedDailyCalendar" item="week"}
+                                        <tr>
+                                            {foreach name="week.days" item="day"}
+                                            {if condition="$day !== null"}
+                                            <td>
+                                                <div class="small {$day.day_class}">{$day.day}日</div>
+                                                <div class="small {$day.color_class}">{$day.sign}{$day.formatted_profit}</div>
+                                            </td>
+                                            {else}
+                                            <td><div class="text-muted">-</div></td>
+                                            {/if}
+                                            {/foreach}
+                                            <td class="table-warning">
+                                                <div class="small fw-bold {$week.week_class}">
+                                                    {$week.week_sign}{$week.formatted_week}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        {/foreach}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        {else}
+                        <div class="text-center text-muted py-4">暂无日收益数据</div>
+                        {/if}
+                    </div>
+                    
+                    <!-- 月收益 -->
+                    <div class="tab-pane fade" id="month" role="tabpanel">
+                        {if condition="!empty($monthlyProfitData)"}
+                        <div id="monthCalendarContainer">
+                            <div class="year-calendar" data-year="{$yearlyProfitData.0.year}">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="prevYear"><i class="bi bi-chevron-left"></i></button>
+                                    <select class="form-select form-select-sm" id="yearSelect" style="width: auto;">
+                                        {foreach name="yearlyProfitData" item="y"}
+                                        <option value="{$y.year}" {:$y.year == $yearlyProfitData.0.year ? 'selected' : ''}>{$y.year}年</option>
+                                        {/foreach}
+                                    </select>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="nextYear"><i class="bi bi-chevron-right"></i></button>
+                                </div>
+                                <div class="table-responsive">
+                                    <table class="table table-bordered text-center mb-0" style="table-layout: fixed;">
+                                        <tbody id="monthCalendarBody">
+                                            {foreach name="processedMonthCalendar" item="row"}
+                                            <tr>
+                                                {foreach name="row" item="monthData"}
+                                                <td style="width: 25%;">
+                                                    <div class="small text-muted">{$monthData.month}月</div>
+                                                    <div class="small {$monthData.color_class}">{$monthData.sign}{$monthData.formatted_profit}</div>
+                                                </td>
+                                                {/foreach}
+                                            </tr>
+                                            {/foreach}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                        {else}
+                        <div class="text-center text-muted py-4">暂无月收益数据</div>
+                        {/if}
+                    </div>
+                    
+                    <!-- 年收益 -->
+                    <div class="tab-pane fade" id="year" role="tabpanel">
+                        {if condition="!empty($yearlyProfitData)"}
+                        <div class="d-flex flex-wrap gap-3 justify-content-center">
+                            {foreach name="yearlyProfitData" item="year"}
+                            <div class="text-center p-3 border rounded" style="min-width: 120px;">
+                                <div class="fw-bold mb-2">{$year.year}年</div>
+                                <div class="fs-5 {:$year['profit'] > 0 ? 'text-danger' : ($year['profit'] < 0 ? 'text-success' : 'text-dark')}">
+                                    {:$year['profit'] >= 0 ? '+' : ''}{:formatMoney($year['profit'])}
+                                </div>
+                            </div>
+                            {/foreach}
+                        </div>
+                        {else}
+                        <div class="text-center text-muted py-4">暂无年收益数据</div>
+                        {/if}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 删除密码验证弹窗 -->
+<div class="modal fade" id="deletePasswordModal" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">确认删除</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted mb-3">请输入二级密码确认删除操作：</p>
+                <form method="post" id="deleteForm">
+                    <input type="hidden" name="action" value="delete_asset">
+                    <input type="hidden" name="asset_id" id="delete_asset_id">
+                    <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                    <div class="mb-3">
+                        <input type="password" class="form-control" name="password" id="delete_password" placeholder="请输入二级密码" required>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-danger" onclick="confirmDelete()">确认删除</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 资产累加确认弹窗 -->
+<div class="modal fade" id="mergeAssetModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning bg-opacity-25">
+                <h5 class="modal-title"><i class="bi bi-exclamation-triangle text-warning me-2"></i>日期已存在记录</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="text-center mb-3">
+                    <p class="mb-2">日期 <span class="fs-4 fw-bold text-primary bg-primary bg-opacity-10 px-3 py-1 rounded" id="merge_asset_date"></span> 已存在资产记录</p>
+                </div>
+                <div class="card border-0 bg-light mb-3">
+                    <div class="card-body text-center">
+                        <div class="row align-items-center">
+                            <div class="col-5">
+                                <div class="text-muted small mb-1">原有金额</div>
+                                <div class="fs-5 fw-bold text-secondary" id="merge_existing_asset">¥0.00</div>
+                            </div>
+                            <div class="col-2">
+                                <span class="fs-3 text-primary">+</span>
+                            </div>
+                            <div class="col-5">
+                                <div class="text-muted small mb-1">新增金额</div>
+                                <div class="fs-5 fw-bold text-success" id="merge_new_asset">¥0.00</div>
+                            </div>
+                        </div>
+                        <hr class="my-2">
+                        <div class="row">
+                            <div class="col-12">
+                                <div class="text-muted small mb-1">累加后总额</div>
+                                <div class="fs-4 fw-bold text-danger" id="merge_total_asset">¥0.00</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <p class="text-center text-muted mb-0">是否确认将新增金额累加到原有记录中？</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-warning" onclick="confirmMergeAsset()">
+                    <i class="bi bi-check-circle me-1"></i>确认累加
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 收益率走势图表 -->
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h5 class="mb-0"><i class="bi bi-graph-up"></i> 收益率走势</h5>
+        <div class="btn-group btn-group-sm" role="group">
+            <button type="button" class="btn btn-primary return-period-btn active" data-period="this_month">本月</button>
+            <button type="button" class="btn btn-outline-primary return-period-btn" data-period="last_month">上月</button>
+            <button type="button" class="btn btn-outline-primary return-period-btn" data-period="this_year">今年</button>
+            <button type="button" class="btn btn-outline-primary return-period-btn" data-period="all">全部</button>
+            <button type="button" class="btn btn-outline-primary return-period-btn" data-period="custom">自定义</button>
+        </div>
+    </div>
+    <div class="card-body">
+        <div id="customDateRangeReturn" class="mb-3" style="display: none;">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <input type="date" class="form-control form-control-sm" id="chartStartDate" style="width: 150px;">
+                <span>至</span>
+                <input type="date" class="form-control form-control-sm" id="chartEndDate" style="width: 150px;">
+                <button class="btn btn-sm btn-primary" id="applyCustomRange">确定</button>
+            </div>
+        </div>
+        <div class="row mb-3">
+            <div class="col-md-6 mb-2">
+                <div class="border rounded p-2">
+                    <div class="text-center mb-2 fw-bold text-primary">我的账户</div>
+                    <div class="row text-center">
+                        <div class="col-6">
+                            <div class="text-muted small">累计涨幅</div>
+                            <div class="fs-5 fw-bold" id="myCumulativeReturn">--</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="text-muted small">当日涨幅</div>
+                            <div class="fs-5 fw-bold" id="myDailyReturn">--</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 mb-2">
+                <div class="border rounded p-2">
+                    <div class="text-center mb-2 fw-bold text-secondary">上证指数</div>
+                    <div class="row text-center">
+                        <div class="col-6">
+                            <div class="text-muted small">累计涨幅</div>
+                            <div class="fs-5 fw-bold" id="shanghaiCumulativeReturn">--</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="text-muted small">当日涨幅</div>
+                            <div class="fs-5 fw-bold" id="shanghaiDailyReturn">--</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="row mb-3">
+            <div class="col-12">
+                <div class="border rounded p-2 text-center">
+                    <div class="text-muted small">跑赢上证指数</div>
+                    <div class="fs-5 fw-bold" id="outperformValue">--</div>
+                </div>
+            </div>
+        </div>
+        <div style="height: 400px; position: relative; z-index: 1;">
+            <canvas id="returnChartCanvas"></canvas>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+var dailyProfitData = {:json_encode($dailyProfitData)};
+var monthlyProfitData = {:json_encode($monthlyProfitData)};
+var yearlyProfitData = {:json_encode($yearlyProfitData)};
+var deletePasswordModal = null;
+var mergeAssetModal = null;
+var pendingAssetData = null;
+
+document.addEventListener('DOMContentLoaded', function() {
+    deletePasswordModal = new bootstrap.Modal(document.getElementById('deletePasswordModal'));
+    mergeAssetModal = new bootstrap.Modal(document.getElementById('mergeAssetModal'));
+    
+    var dateInput = document.getElementById('asset_date');
+    if (dateInput) {
+        var today = new Date();
+        var day = today.getDay();
+        if (day === 0 || day === 6) {
+            var diff = day === 0 ? -2 : -1;
+            today.setDate(today.getDate() + diff);
+        }
+        var defaultDate = today.toISOString().split('T')[0];
+        dateInput.value = defaultDate;
+    }
+    
+    var addForm = document.querySelector('form[method="post"]');
+    if (addForm) {
+        addForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            var dateValue = document.getElementById('asset_date').value;
+            if (dateValue) {
+                var date = new Date(dateValue);
+                var dayOfWeek = date.getDay();
+                if (dayOfWeek === 0 || dayOfWeek === 6) {
+                    alert('请选择周一至周五的日期！');
+                    return;
+                }
+            }
+            
+            var formData = new FormData(this);
+            submitAssetForm(formData, false);
+        });
+    }
+    
+    // 日收益翻页和选择功能
+    var monthSelect = document.getElementById('monthSelect');
+    var prevMonthBtn = document.getElementById('prevMonth');
+    var nextMonthBtn = document.getElementById('nextMonth');
+    
+    if (monthSelect) {
+        monthSelect.addEventListener('change', function() {
+            updateDayCalendar(this.value);
+        });
+    }
+    
+    if (prevMonthBtn) {
+        prevMonthBtn.addEventListener('click', function() {
+            var idx = monthSelect.selectedIndex;
+            if (idx < monthSelect.options.length - 1) {
+                monthSelect.selectedIndex = idx + 1;
+                updateDayCalendar(monthSelect.value);
+            }
+        });
+    }
+    
+    if (nextMonthBtn) {
+        nextMonthBtn.addEventListener('click', function() {
+            var idx = monthSelect.selectedIndex;
+            if (idx > 0) {
+                monthSelect.selectedIndex = idx - 1;
+                updateDayCalendar(monthSelect.value);
+            }
+        });
+    }
+    
+    function updateDayCalendar(yearMonth) {
+        var parts = yearMonth.split('-');
+        var year = parts[0];
+        var month = parts[1];
+        
+        var monthData = dailyProfitData.find(function(m) {
+            return m.year == year && m.month == month;
+        });
+        
+        if (!monthData) return;
+        
+        var tbody = document.getElementById('dayCalendarBody');
+        var html = '';
+        
+        monthData.calendar.forEach(function(week) {
+            html += '<tr>';
+            for (var i = 1; i <= 5; i++) {
+                if (week[i] && week[i] !== null) {
+                    var profit = week[i].profit;
+                    var colorClass = profit > 0 ? 'text-danger' : (profit < 0 ? 'text-success' : 'text-dark');
+                    var sign = profit >= 0 ? '+' : '';
+                    var isCurrentMonth = week[i].is_current_month;
+                    var dayClass = isCurrentMonth ? 'fw-bold text-dark' : 'text-muted';
+                    html += '<td><div class="small ' + dayClass + '">' + week[i].day + '日</div>';
+                    html += '<div class="small ' + colorClass + '">' + sign + formatMoney(profit) + '</div></td>';
+                } else {
+                    html += '<td><div class="text-muted">-</div></td>';
+                }
+            }
+            var weekProfit = week.week;
+            var weekColorClass = weekProfit > 0 ? 'text-danger' : (weekProfit < 0 ? 'text-success' : 'text-dark');
+            var weekSign = weekProfit >= 0 ? '+' : '';
+            html += '<td class="table-warning"><div class="small fw-bold ' + weekColorClass + '">' + weekSign + formatMoney(weekProfit) + '</div></td>';
+            html += '</tr>';
+        });
+        
+        tbody.innerHTML = html;
+    }
+    
+    // 使用全局的 formatMoney 和 formatPercent 函数
+    
+    // 月收益翻页和选择功能
+    var yearSelect = document.getElementById('yearSelect');
+    var prevYearBtn = document.getElementById('prevYear');
+    var nextYearBtn = document.getElementById('nextYear');
+    
+    if (yearSelect) {
+        yearSelect.addEventListener('change', function() {
+            updateMonthCalendar(this.value);
+        });
+    }
+    
+    if (prevYearBtn) {
+        prevYearBtn.addEventListener('click', function() {
+            var idx = yearSelect.selectedIndex;
+            if (idx < yearSelect.options.length - 1) {
+                yearSelect.selectedIndex = idx + 1;
+                updateMonthCalendar(yearSelect.value);
+            }
+        });
+    }
+    
+    if (nextYearBtn) {
+        nextYearBtn.addEventListener('click', function() {
+            var idx = yearSelect.selectedIndex;
+            if (idx > 0) {
+                yearSelect.selectedIndex = idx - 1;
+                updateMonthCalendar(yearSelect.value);
+            }
+        });
+    }
+    
+    function updateMonthCalendar(year) {
+        var quarters = [[1,2,3,4], [5,6,7,8], [9,10,11,12]];
+        var monthMap = {};
+        
+        monthlyProfitData.forEach(function(m) {
+            monthMap[m.year_month.substring(0, 7)] = m.profit;
+        });
+        
+        var tbody = document.getElementById('monthCalendarBody');
+        var html = '';
+        
+        quarters.forEach(function(months) {
+            html += '<tr>';
+            months.forEach(function(m) {
+                var key = year + '-' + (m < 10 ? '0' + m : m);
+                var profit = monthMap[key] || 0;
+                var colorClass = profit > 0 ? 'text-danger' : (profit < 0 ? 'text-success' : 'text-dark');
+                var sign = profit >= 0 ? '+' : '';
+                html += '<td style="width: 25%;">';
+                html += '<div class="small text-muted">' + m + '月</div>';
+                html += '<div class="small ' + colorClass + '">' + sign + formatMoney(profit) + '</div>';
+                html += '</td>';
+            });
+            html += '</tr>';
+        });
+        
+        tbody.innerHTML = html;
+    }
+    
+    // 显示删除密码验证弹窗
+    window.showDeletePasswordModal = function(assetId) {
+        document.getElementById('delete_asset_id').value = assetId;
+        document.getElementById('delete_password').value = '';
+        deletePasswordModal.show();
+    }
+    
+    // 确认删除
+    window.confirmDelete = function() {
+        var form = document.getElementById('deleteForm');
+        var password = document.getElementById('delete_password').value;
+        
+        if (!password) {
+            alert('请输入密码');
+            return;
+        }
+        
+        form.submit();
+    }
+    
+    // 提交资产表单
+    function submitAssetForm(formData, forceAdd) {
+        if (forceAdd) {
+            formData.set('force_add', '1');
+        }
+        
+        var submitBtn = document.querySelector('form[method="post"] button[type="submit"]');
+        var originalBtnText = submitBtn.innerHTML;
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>提交中...';
+        
+        fetch('', {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalBtnText;
+            
+            if (data.exists && !forceAdd) {
+                pendingAssetData = {
+                    formData: formData,
+                    existing_asset: data.existing_asset,
+                    new_asset: data.new_asset,
+                    asset_date: data.asset_date
+                };
+                
+                document.getElementById('merge_asset_date').textContent = data.asset_date;
+                document.getElementById('merge_existing_asset').textContent = '¥' + formatMoney(data.existing_asset);
+                document.getElementById('merge_new_asset').textContent = '¥' + formatMoney(data.new_asset);
+                document.getElementById('merge_total_asset').textContent = '¥' + formatMoney(data.existing_asset + data.new_asset);
+                
+                mergeAssetModal.show();
+            } else if (data.success) {
+                alert(data.message);
+                location.reload();
+            } else if (data.error) {
+                alert(data.error);
+            }
+        })
+        .catch(error => {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalBtnText;
+            alert('提交失败，请稍后重试');
+        });
+    }
+    
+    // 确认累加资产
+    window.confirmMergeAsset = function() {
+        mergeAssetModal.hide();
+        if (pendingAssetData) {
+            pendingAssetData.formData.set('force_add', '1');
+            submitAssetForm(pendingAssetData.formData, true);
+        }
+    }
+    
+    // 收益率走势图表
+    var returnChart = null;
+    var returnChartData = null;
+    
+    initReturnChart();
+    
+    document.querySelectorAll('.return-period-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('.return-period-btn').forEach(function(b) {
+                b.classList.remove('btn-primary');
+                b.classList.remove('active');
+                b.classList.add('btn-outline-primary');
+            });
+            this.classList.remove('btn-outline-primary');
+            this.classList.add('btn-primary');
+            this.classList.add('active');
+            
+            var period = this.getAttribute('data-period');
+            if (period === 'custom') {
+                document.getElementById('customDateRangeReturn').style.display = 'block';
+            } else {
+                document.getElementById('customDateRangeReturn').style.display = 'none';
+                loadReturnChartData(period);
+            }
+        });
+    });
+    
+    document.getElementById('applyCustomRange').addEventListener('click', function() {
+        var startDate = document.getElementById('chartStartDate').value;
+        var endDate = document.getElementById('chartEndDate').value;
+        if (startDate && endDate) {
+            loadReturnChartData('custom', startDate, endDate);
+        } else {
+            alert('请选择起始日期和结束日期');
+        }
+    });
+    
+    function initReturnChart() {
+        loadReturnChartData('this_month');
+    }
+    
+    function loadReturnChartData(period, startDate, endDate) {
+        var url = '/assets/getReturnChart?period=' + period;
+        if (startDate) url += '&start_date=' + startDate;
+        if (endDate) url += '&end_date=' + endDate;
+        
+        console.log('Loading chart data from:', url);
+        
+        fetch(url, {
+            credentials: 'same-origin'
+        })
+            .then(function(response) { 
+                console.log('Response status:', response.status);
+                return response.json(); 
+            })
+            .then(function(res) {
+                console.log('Response data:', res);
+                if (res.code === 0) {
+                    returnChartData = res.data;
+                    renderReturnChart(res.data);
+                    updateReturnStats(res.data);
+                } else {
+                    console.error('获取数据失败:', res);
+                }
+            })
+            .catch(function(error) {
+                console.error('加载图表数据失败:', error);
+            });
+    }
+    
+    function renderReturnChart(data) {
+        if (typeof Chart === 'undefined') {
+            console.error('Chart.js 未加载');
+            return;
+        }
+        
+        var canvas = document.getElementById('returnChartCanvas');
+        if (!canvas) {
+            console.error('找不到图表容器');
+            return;
+        }
+        
+        var ctx = canvas.getContext('2d');
+        
+        if (returnChart) {
+            returnChart.destroy();
+        }
+        
+        console.log('Rendering chart with data:', data);
+        
+        returnChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: data.dates,
+                datasets: [
+                    {
+                        label: '我的账户',
+                        data: data.my_returns,
+                        borderColor: 'rgb(255, 105, 180)',
+                        backgroundColor: 'rgba(255, 105, 180, 0.1)',
+                        yAxisID: 'y',
+                        tension: 0.1,
+                        borderWidth: 1.5,
+                        pointRadius: 0,
+                        pointHoverRadius: 5
+                    },
+                    {
+                        label: '上证指数',
+                        data: data.shanghai_returns,
+                        borderColor: 'rgb(0, 123, 255)',
+                        backgroundColor: 'rgba(0, 123, 255, 0.1)',
+                        yAxisID: 'y',
+                        tension: 0.1,
+                        borderWidth: 1.5,
+                        pointRadius: 0,
+                        pointHoverRadius: 5
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: {
+                    mode: 'index',
+                    intersect: false,
+                },
+                plugins: {
+                    legend: {
+                        position: 'top',
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                var label = context.dataset.label || '';
+                                if (label) {
+                                    label += ': ';
+                                }
+                                var value = context.raw;
+                                if (value !== null && value !== undefined) {
+                                    label += (value >= 0 ? '+' : '') + value.toFixed(2) + '%';
+                                }
+                                return label;
+                            },
+                            afterBody: function(tooltipItems) {
+                                if (!returnChartData) return '';
+                                var idx = tooltipItems[0].dataIndex;
+                                if (idx === undefined || idx < 0) return '';
+                                
+                                var myDaily = returnChartData.my_daily_returns[idx];
+                                var shDaily = returnChartData.shanghai_daily_returns[idx];
+                                var lines = [];
+                                
+                                if (myDaily !== null && myDaily !== undefined) {
+                                    lines.push('我的账户当日: ' + (myDaily >= 0 ? '+' : '') + myDaily.toFixed(2) + '%');
+                                }
+                                if (shDaily !== null && shDaily !== undefined) {
+                                    lines.push('上证指数当日: ' + (shDaily >= 0 ? '+' : '') + shDaily.toFixed(2) + '%');
+                                }
+                                
+                                return lines;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        display: true,
+                        ticks: {
+                            maxTicksLimit: 10,
+                            maxRotation: 45,
+                            minRotation: 45
+                        }
+                    },
+                    y: {
+                        type: 'linear',
+                        display: true,
+                        position: 'left',
+                        title: {
+                            display: true,
+                            text: '收益率(%)'
+                        },
+                        ticks: {
+                            callback: function(value) {
+                                return (value >= 0 ? '+' : '') + value.toFixed(2) + '%';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+    
+    function updateReturnStats(data) {
+        var myCum = data.my_cumulative_return;
+        var shCum = data.shanghai_cumulative_return;
+        var myDaily = data.my_daily_return;
+        var shDaily = data.shanghai_daily_return;
+        var outperform = data.outperform;
+        
+        var myCumEl = document.getElementById('myCumulativeReturn');
+        var myDailyEl = document.getElementById('myDailyReturn');
+        var shCumEl = document.getElementById('shanghaiCumulativeReturn');
+        var shDailyEl = document.getElementById('shanghaiDailyReturn');
+        var outperformEl = document.getElementById('outperformValue');
+        
+        myCumEl.textContent = (myCum >= 0 ? '+' : '') + myCum.toFixed(2) + '%';
+        myCumEl.className = 'fs-5 fw-bold ' + (myCum >= 0 ? 'text-danger' : 'text-success');
+        
+        myDailyEl.textContent = (myDaily >= 0 ? '+' : '') + myDaily.toFixed(2) + '%';
+        myDailyEl.className = 'fs-5 fw-bold ' + (myDaily >= 0 ? 'text-danger' : 'text-success');
+        
+        shCumEl.textContent = (shCum >= 0 ? '+' : '') + shCum.toFixed(2) + '%';
+        shCumEl.className = 'fs-5 fw-bold ' + (shCum >= 0 ? 'text-danger' : 'text-success');
+        
+        shDailyEl.textContent = (shDaily >= 0 ? '+' : '') + shDaily.toFixed(2) + '%';
+        shDailyEl.className = 'fs-5 fw-bold ' + (shDaily >= 0 ? 'text-danger' : 'text-success');
+        
+        outperformEl.textContent = (outperform >= 0 ? '+' : '') + outperform.toFixed(2) + '%';
+        outperformEl.className = 'fs-5 fw-bold ' + (outperform >= 0 ? 'text-danger' : 'text-success');
+    }
+});
+</script>
+{/block}

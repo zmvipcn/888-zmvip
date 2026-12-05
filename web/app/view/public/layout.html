@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{$csrf_token|default=''}">
+    <title>{$pageTitle|default='首页'} - {$site_name|default='炒股记录管理系统'}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="/assets/css/style.css?v=3" rel="stylesheet">
+    <style>
+:root {
+    --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    --success-color: #28a745;
+    --danger-color: #dc3545;
+    --warning-color: #ffc107;
+    --info-color: #17a2b8;
+}
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-color: #f5f6fa;
+}
+.text-up { color: #dc3545 !important; }
+.text-down { color: #28a745 !important; }
+.text-flat { color: #6c757d !important; }
+.bg-up { background-color: #dc3545 !important; }
+.bg-down { background-color: #28a745 !important; }
+.card { transition: transform 0.2s, box-shadow 0.2s; }
+.card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+.stat-card {
+    background: white;
+    border-radius: 10px;
+    padding: 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+}
+.stat-value { font-size: 24px; font-weight: 700; margin: 8px 0; }
+.stat-label { font-size: 13px; color: #6c757d; text-transform: uppercase; letter-spacing: 0.5px; }
+.table { font-size: 14px; }
+.table thead th { font-weight: 600; text-transform: uppercase; font-size: 12px; letter-spacing: 0.5px; }
+.btn-primary { background: var(--primary-gradient); border: none; }
+.btn-primary:hover { opacity: 0.9; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4); }
+.badge { font-weight: 500; padding: 4px 8px; border-radius: 4px; }
+.form-control:focus, .form-select:focus { border-color: #667eea; box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25); }
+.modal-header { background: var(--primary-gradient); color: white; }
+.modal-header .btn-close { filter: brightness(0) invert(1); }
+@keyframes spin { to { transform: rotate(360deg); } }
+.fa-spin-custom { animation: spin 1s linear infinite; }
+@media (max-width: 768px) {
+    .stat-value { font-size: 20px; }
+    .table { font-size: 12px; }
+    .card-body { padding: 15px; }
+    .card-header { padding: 12px 15px; }
+    .card-header h5 { font-size: 16px; }
+    .btn-group-sm > .btn { padding: 4px 8px; font-size: 12px; }
+    .modal-dialog { margin: 10px; }
+    .modal-body { padding: 15px; }
+    .form-label { font-size: 14px; margin-bottom: 4px; }
+    .form-control, .form-select { font-size: 16px; }
+    .input-group .btn { padding: 8px 12px; }
+    .d-flex.gap-3 { gap: 10px !important; }
+    .row > .col-md-4, .row > .col-md-6, .row > .col-md-3 { margin-bottom: 10px; }
+    .stat-card { padding: 15px; }
+    .top-navbar { padding: 10px 15px; flex-wrap: wrap; gap: 10px; }
+    .user-info-text { display: none; }
+    .user-avatar { width: 36px; height: 36px; }
+    .notification-dropdown { width: 280px; right: -100px; }
+    .notification-dropdown-header { padding: 10px; }
+    .notification-item { padding: 10px; }
+    h1 { font-size: 24px; }
+    h2 { font-size: 20px; }
+    h3 { font-size: 18px; }
+    .fs-4 { font-size: 18px !important; }
+    .fs-5 { font-size: 16px !important; }
+    .mb-4 { margin-bottom: 15px !important; }
+    .mb-3 { margin-bottom: 10px !important; }
+    .p-4 { padding: 15px !important; }
+    .p-3 { padding: 12px !important; }
+    .table-responsive { font-size: 13px; }
+    .table th, .table td { padding: 8px 6px; white-space: nowrap; }
+    .table .btn-sm { padding: 2px 6px; font-size: 11px; }
+    .alert { padding: 10px 15px; font-size: 14px; }
+}
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: #f1f1f1; }
+::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #a8a8a8; }
+.sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 100vh;
+    width: 250px;
+    background: linear-gradient(180deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    z-index: 1000;
+    overflow-y: auto;
+}
+.sidebar .brand {
+    padding: 20px;
+    font-size: 18px;
+    font-weight: 700;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+.sidebar .nav-link {
+    color: rgba(255,255,255,0.8);
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    transition: all 0.2s;
+}
+.sidebar .nav-link:hover,
+.sidebar .nav-link.active {
+    color: white;
+    background: rgba(255,255,255,0.1);
+}
+.sidebar .nav-link i { margin-right: 10px; width: 20px; text-align: center; }
+.main-content { margin-left: 250px; padding: 20px; min-height: 100vh; }
+.top-navbar {
+    background: white;
+    padding: 15px 20px;
+    margin: -20px -20px 20px -20px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+.user-info { display: flex; align-items: center; gap: 12px; }
+.user-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--primary-gradient);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+    border: 2px solid transparent;
+    flex-shrink: 0;
+}
+.user-avatar:hover {
+    transform: scale(1.05);
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+    border-color: rgba(255,255,255,0.5);
+}
+.user-info-text {
+    text-align: right;
+    line-height: 1.3;
+}
+.user-info-id {
+    font-size: 12px;
+    color: #888;
+}
+.user-info-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #333;
+}
+.user-dropdown {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    padding: 5px 10px;
+    border-radius: 8px;
+    transition: background 0.2s;
+}
+.user-dropdown:hover {
+    background: #f5f6fa;
+}
+.user-dropdown-menu {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    margin-top: 10px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+    min-width: 220px;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-10px);
+    transition: all 0.3s ease;
+    z-index: 1001;
+    overflow: hidden;
+}
+.user-dropdown.show .user-dropdown-menu {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+.user-dropdown-header {
+    padding: 15px;
+    background: var(--primary-gradient);
+    color: white;
+    text-align: center;
+}
+.user-dropdown-header .avatar-large {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 10px;
+    font-size: 24px;
+    font-weight: 600;
+}
+.user-dropdown-header .user-name {
+    font-weight: 600;
+    font-size: 16px;
+}
+.user-dropdown-header .user-role {
+    font-size: 12px;
+    opacity: 0.8;
+}
+.user-dropdown-item {
+    display: flex;
+    align-items: center;
+    padding: 12px 15px;
+    color: #333;
+    text-decoration: none;
+    transition: background 0.2s;
+    border-bottom: 1px solid #f0f0f0;
+}
+.user-dropdown-item:last-child {
+    border-bottom: none;
+}
+.user-dropdown-item:hover {
+    background: #f8f9fa;
+    color: #667eea;
+}
+.user-dropdown-item i {
+    width: 20px;
+    margin-right: 10px;
+    text-align: center;
+}
+.user-dropdown-item.logout {
+    color: #dc3545;
+}
+.user-dropdown-item.logout:hover {
+    background: #fff5f5;
+    color: #dc3545;
+}
+.user-dropdown-divider {
+    height: 1px;
+    background: #f0f0f0;
+    margin: 5px 0;
+}
+.notification-bell {
+    position: relative;
+    cursor: pointer;
+    padding: 8px;
+    border-radius: 50%;
+    transition: background 0.2s;
+}
+.notification-bell:hover {
+    background: rgba(255,255,255,0.1);
+}
+.notification-badge {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    background: #dc3545;
+    color: white;
+    font-size: 10px;
+    padding: 2px 5px;
+    border-radius: 10px;
+    min-width: 16px;
+    text-align: center;
+}
+.notification-dropdown {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    width: 360px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+    display: none;
+    z-index: 1000;
+}
+.notification-dropdown.show {
+    display: block;
+}
+.notification-dropdown-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    border-bottom: 1px solid #f0f0f0;
+    font-weight: 600;
+}
+.notification-dropdown-header a {
+    font-size: 12px;
+    color: #667eea;
+    text-decoration: none;
+}
+.notification-dropdown-body {
+    max-height: 400px;
+    overflow-y: auto;
+}
+.notification-item {
+    display: flex;
+    padding: 12px 16px;
+    border-bottom: 1px solid #f5f5f5;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+.notification-item:hover {
+    background: #f8f9fa;
+}
+.notification-item.unread {
+    background: #f0f4ff;
+}
+.notification-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    margin-right: 12px;
+    flex-shrink: 0;
+}
+.notification-content {
+    flex: 1;
+    min-width: 0;
+}
+.notification-title {
+    font-weight: 600;
+    font-size: 14px;
+    color: #333;
+}
+.notification-text {
+    font-size: 12px;
+    color: #666;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.notification-time {
+    font-size: 11px;
+    color: #999;
+    margin-top: 4px;
+}
+.notification-dropdown-footer {
+    padding: 12px 16px;
+    text-align: center;
+    border-top: 1px solid #f0f0f0;
+}
+.notification-dropdown-footer a {
+    color: #667eea;
+    text-decoration: none;
+    font-size: 13px;
+}
+.nav-section {
+    padding: 15px 20px 8px 20px;
+}
+.nav-section-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #8898aa;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.nav-section-title i {
+    font-size: 12px;
+}
+@media (max-width: 992px) {
+    .sidebar { transform: translateX(-100%); transition: transform 0.3s; }
+    .sidebar.show { transform: translateX(0); }
+    .main-content { margin-left: 0; }
+    .notification-dropdown {
+        width: 300px;
+        right: -50px;
+    }
+}
+    </style>
+    {block name="head"}{/block}
+</head>
+<body>
+    {if condition="isset($currentUser) && $currentUser"}
+    <nav class="sidebar" id="sidebar">
+        <div class="brand">
+            <i class="bi bi-graph-up"></i> {$site_name|default='炒股记录系统'}
+        </div>
+        <ul class="nav flex-column">
+            {if condition="($currentUser['role'] ?? '') == 'admin'"}
+            <li class="nav-item">
+                <a class="nav-link {:strpos(request()->controller(), 'admin') !== false ? 'active' : ''}" href="{:url('admin.index/index')}">
+                    <i class="bi bi-shield-lock"></i> 管理后台
+                </a>
+            </li>
+            {/if}
+            <li class="nav-item">
+                <a class="nav-link {:request()->controller() == 'Index' ? 'active' : ''}" href="{:url('index/index')}">
+                    <i class="bi bi-house"></i> 总览
+                </a>
+            </li>
+            
+            <li class="nav-section">
+                <span class="nav-section-title"><i class="bi bi-graph-up"></i> 交易管理</span>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {:request()->controller() == 'Assets' ? 'active' : ''}" href="{:url('asset/index')}">
+                    <i class="bi bi-wallet2"></i> 资产总额
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {:request()->controller() == 'NetValue' ? 'active' : ''}" href="{:url('net_value/index')}">
+                    <i class="bi bi-currency-dollar"></i> 净值管理
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {:request()->controller() == 'TradingNotes' ? 'active' : ''}" href="{:url('trading_notes/index')}">
+                    <i class="bi bi-journal-text"></i> 炒股笔记
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {:request()->controller() == 'StocksController' ? 'active' : ''}" href="{:url('stocks_controller/index')}">
+                    <i class="bi bi-bar-chart"></i> 交易持仓
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {:request()->controller() == 'TTrading' ? 'active' : ''}" href="{:url('t_trading/index')}">
+                    <i class="bi bi-arrow-repeat"></i> 做T记录
+                </a>
+            </li>
+            
+            <li class="nav-section">
+                <span class="nav-section-title"><i class="bi bi-cash-stack"></i> 资金管理</span>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {:request()->controller() == 'Transfers' ? 'active' : ''}" href="{:url('transfers/index')}">
+                    <i class="bi bi-arrow-left-right"></i> 基金管理
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {:request()->controller() == 'PersonalInvest' ? 'active' : ''}" href="{:url('personal_invest/index')}">
+                    <i class="bi bi-piggy-bank"></i> 对外投资
+                </a>
+            </li>
+            
+            <li class="nav-section">
+                <span class="nav-section-title"><i class="bi bi-chat-dots"></i> 社交中心</span>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {:request()->controller() == 'Friends' ? 'active' : ''}" href="{:url('friends/index')}">
+                    <i class="bi bi-person-plus"></i> 好友管理
+                    <span class="badge bg-danger ms-1" id="navFriendUnreadBadge" style="display:none;">0</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {:request()->controller() == 'Notifications' ? 'active' : ''}" href="{:url('notifications/index')}">
+                    <i class="bi bi-bell"></i> 通知中心
+                    <span class="badge bg-danger ms-1" id="navNotificationBadge" style="display:none;">0</span>
+                </a>
+            </li>
+            
+            <li class="nav-section">
+                <span class="nav-section-title"><i class="bi bi-person-circle"></i> 个人中心</span>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {:request()->controller() == 'Settings' ? 'active' : ''}" href="{:url('settings/index')}">
+                    <i class="bi bi-gear"></i> 个人设置
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {:request()->controller() == 'Feedback' ? 'active' : ''}" href="{:url('feedback/index')}">
+                    <i class="bi bi-chat-dots"></i> 帮助与反馈
+                </a>
+            </li>
+        </ul>
+    </nav>
+    <main class="main-content">
+        <div class="top-navbar">
+            <div class="d-flex align-items-center">
+                <button class="btn btn-outline-secondary d-lg-none me-3" id="sidebarToggle" type="button">
+                    <i class="bi bi-list fs-5"></i>
+                </button>
+            </div>
+            <div class="d-flex align-items-center ms-auto">
+                <div class="notification-bell me-3" id="notificationBell" onclick="showNotificationDropdown()">
+                    <i class="bi bi-bell fs-5"></i>
+                    <span class="notification-badge" id="notificationBadge" style="display:none;">0</span>
+                </div>
+                <div class="notification-dropdown" id="notificationDropdown">
+                    <div class="notification-dropdown-header">
+                        <span>通知中心</span>
+                        <a href="javascript:void(0)" onclick="markAllNotificationsRead()">全部已读</a>
+                    </div>
+                    <div class="notification-dropdown-body" id="notificationList">
+                        <div class="text-center py-4">
+                            <div class="spinner-border spinner-border-sm text-primary"></div>
+                        </div>
+                    </div>
+                    <div class="notification-dropdown-footer">
+                        <a href="{:url('notifications/index')}">查看全部通知</a>
+                    </div>
+                </div>
+            </div>
+            <div class="user-info">
+                <div class="user-dropdown" id="userDropdown">
+                    <div class="user-info-text">
+                        <div class="user-info-id">ID: {$currentUser.id}</div>
+                        <div class="user-info-name">{$currentUser.username}</div>
+                    </div>
+                    <div class="user-avatar" onclick="toggleUserDropdown()">
+                        {if condition="!empty($currentUser['avatar'])"}
+                        <img src="{$currentUser.avatar}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
+                        {else}
+                        {$currentUser.real_name|mb_substr=0,1,'utf-8'}
+                        {/if}
+                    </div>
+                    <div class="user-dropdown-menu">
+                        <div class="user-dropdown-header">
+                            <div class="avatar-large">
+                                {if condition="!empty($currentUser['avatar'])"}
+                                <img src="{$currentUser.avatar}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
+                                {else}
+                                {$currentUser.real_name|mb_substr=0,1,'utf-8'}
+                                {/if}
+                            </div>
+                            <div class="user-name">{$currentUser.real_name|default='用户'}</div>
+                            <div class="user-role">ID: {$currentUser.id} · {$currentUser.role == 'admin' ? '管理员' : '普通用户'}</div>
+                        </div>
+                        <a href="{:url('settings/index')}" class="user-dropdown-item">
+                            <i class="bi bi-person-gear"></i> 个人设置
+                        </a>
+                        <a href="{:url('index/index')}" class="user-dropdown-item">
+                            <i class="bi bi-house"></i> 返回首页
+                        </a>
+                        {if condition="($currentUser['role'] ?? '') == 'admin'"}
+                        <a href="{:url('admin.index/index')}" class="user-dropdown-item">
+                            <i class="bi bi-shield-lock"></i> 管理后台
+                        </a>
+                        {/if}
+                        <div class="user-dropdown-divider"></div>
+                        <a href="{:url('login/logout')}" class="user-dropdown-item logout">
+                            <i class="bi bi-box-arrow-right"></i> 退出登录
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {if condition="!empty($success)"}
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            {$success}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {/if}
+        {if condition="!empty($error)"}
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            {$error}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {/if}
+        {block name="content"}{/block}
+    </main>
+    {else}
+    {block name="content_noauth"}{/block}
+    {/if}
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+document.getElementById('sidebarToggle')?.addEventListener('click', function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    var sidebar = document.getElementById('sidebar');
+    if (sidebar) {
+        sidebar.classList.toggle('show');
+    }
+});
+
+document.addEventListener('click', function(e) {
+    var sidebar = document.getElementById('sidebar');
+    var toggleBtn = document.getElementById('sidebarToggle');
+    if (sidebar && sidebar.classList.contains('show')) {
+        if (!sidebar.contains(e.target) && (!toggleBtn || !toggleBtn.contains(e.target))) {
+            sidebar.classList.remove('show');
+        }
+    }
+});
+
+function toggleUserDropdown() {
+    const dropdown = document.getElementById('userDropdown');
+    dropdown.classList.toggle('show');
+}
+
+document.addEventListener('click', function(e) {
+    const dropdown = document.getElementById('userDropdown');
+    if (dropdown && !dropdown.contains(e.target)) {
+        dropdown.classList.remove('show');
+    }
+});
+
+function formatMoney(amount, decimals = 2) {
+    return new Intl.NumberFormat('zh-CN', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+    }).format(amount);
+}
+function formatPercent(value, decimals = 2) {
+    return value.toFixed(decimals) + '%';
+}
+function getChangeClass(value) {
+    if (value > 0) return 'text-up';
+    if (value < 0) return 'text-down';
+    return 'text-flat';
+}
+
+var notificationDropdownVisible = false;
+
+function showNotificationDropdown() {
+    var dropdown = document.getElementById('notificationDropdown');
+    notificationDropdownVisible = !notificationDropdownVisible;
+    if (notificationDropdownVisible) {
+        dropdown.classList.add('show');
+        loadNotifications();
+    } else {
+        dropdown.classList.remove('show');
+    }
+}
+
+document.addEventListener('click', function(e) {
+    var bell = document.getElementById('notificationBell');
+    var dropdown = document.getElementById('notificationDropdown');
+    if (bell && dropdown && !bell.contains(e.target) && !dropdown.contains(e.target)) {
+        notificationDropdownVisible = false;
+        dropdown.classList.remove('show');
+    }
+});
+
+function loadNotifications() {
+    fetch('/api/notifications')
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.code === 200) {
+                renderNotifications(data.data.notifications);
+                updateNotificationBadge(data.data.unread_count);
+            }
+        });
+}
+
+function renderNotifications(notifications) {
+    var container = document.getElementById('notificationList');
+    if (!notifications || notifications.length === 0) {
+        container.innerHTML = '<div class="text-center text-muted py-4">暂无通知</div>';
+        return;
+    }
+    
+    var html = '';
+    var iconMap = {
+        'friend_request': 'bi-person-plus',
+        'friend_accepted': 'bi-person-check',
+        'transfer_pending': 'bi-clock',
+        'transfer_confirmed': 'bi-check-circle',
+        'delete_request': 'bi-trash',
+        'delete_confirmed': 'bi-trash',
+        'transfer_cancelled': 'bi-x-circle',
+        'delete_cancelled': 'bi-arrow-counterclockwise'
+    };
+    
+    for (var i = 0; i < notifications.length; i++) {
+        var n = notifications[i];
+        var icon = iconMap[n.type] || 'bi-bell';
+        var unreadClass = n.is_read ? '' : 'unread';
+        
+        var content = n.content || '';
+        if (n.type === 'transfer_pending' || n.type === 'transfer_confirmed' || n.type === 'transfer_cancelled' || n.type === 'delete_cancelled') {
+            content = content.replace(/【([^】]+)】/g, function(match, p1) {
+                if (p1.indexOf('¥') === 0) {
+                    return '<span style="color:#dc3545;font-weight:bold;">' + p1 + '</span>';
+                } else {
+                    return '<span style="color:#0d6efd;font-weight:bold;">' + p1 + '</span>';
+                }
+            });
+        }
+        
+        html += '<div class="notification-item ' + unreadClass + '" onclick="handleNotificationClick(' + n.id + ', \'' + (n.link || '') + '\')">';
+        html += '<div class="notification-icon"><i class="bi ' + icon + '"></i></div>';
+        html += '<div class="notification-content">';
+        html += '<div class="notification-title">' + n.title + '</div>';
+        html += '<div class="notification-text">' + content + '</div>';
+        html += '<div class="notification-time">' + n.created_at + '</div>';
+        html += '</div></div>';
+    }
+    container.innerHTML = html;
+}
+
+function updateNotificationBadge(count) {
+    var badge = document.getElementById('notificationBadge');
+    var navBadge = document.getElementById('navNotificationBadge');
+    
+    if (count > 0) {
+        if (badge) {
+            badge.textContent = count > 99 ? '99+' : count;
+            badge.style.display = 'inline-block';
+        }
+        if (navBadge) {
+            navBadge.textContent = count > 99 ? '99+' : count;
+            navBadge.style.display = 'inline-block';
+        }
+    } else {
+        if (badge) {
+            badge.style.display = 'none';
+        }
+        if (navBadge) {
+            navBadge.style.display = 'none';
+        }
+    }
+}
+
+function updateFriendUnreadBadge(count) {
+    var badge = document.getElementById('navFriendUnreadBadge');
+    
+    if (count > 0) {
+        if (badge) {
+            badge.textContent = count > 99 ? '99+' : count;
+            badge.style.display = 'inline-block';
+        }
+    } else {
+        if (badge) {
+            badge.style.display = 'none';
+        }
+    }
+}
+
+function handleNotificationClick(id, link) {
+    fetch('/notifications/markRead', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: 'id=' + id
+    }).then(function() {
+        if (link) {
+            window.location.href = link;
+        }
+    });
+}
+
+function markAllNotificationsRead() {
+    fetch('/notifications/markRead', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'}
+    }).then(function(r) { return r.json(); })
+    .then(function(data) {
+        if (data.code === 200) {
+            loadNotifications();
+        }
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    fetch('/api/notifications/unread-count')
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.code === 200) {
+                updateNotificationBadge(data.data.count);
+            }
+        });
+    
+    fetch('/friends/getUnreadCount')
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.code === 200) {
+                updateFriendUnreadBadge(data.data.count);
+            }
+        });
+});
+    </script>
+    {block name="script"}{/block}
+</body>
+</html>

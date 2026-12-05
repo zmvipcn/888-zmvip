@@ -1,0 +1,191 @@
+{extend name="public/layout" /}
+
+{block name="content"}
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="mb-0"><i class="bi bi-plus-circle me-2"></i>{if condition="$note"}编辑笔记{else}添加笔记{/if}</h4>
+        <a href="/trading-notes" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>返回列表</a>
+    </div>
+
+    <div class="card shadow-sm mb-3">
+        <div class="card-body">
+            <form id="noteForm" method="post" action="/trading-notes?action=save">
+                {if condition="$editId > 0"}
+                <input type="hidden" name="edit_id" value="{$editId}">
+                {elseif condition="$isDraftEdit > 0"}
+                <input type="hidden" name="draft_edit_id" value="{$isDraftEdit}">
+                {/if}
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold"><i class="bi bi-search me-1"></i>股票搜索</label>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="stockSearchInput"
+                                placeholder="输入股票代码或名称搜索..."
+                                value="{if condition="$note"}{$note.stock_code|default=''}{/if}"
+                                autocomplete="off">
+                            <button type="button" class="btn btn-outline-primary" id="btnStockSearch">搜索</button>
+                        </div>
+                        <div id="stockSearchResults" class="mt-2" style="display:none;max-height:200px;overflow-y:auto;"></div>
+                        <input type="hidden" name="stock_code" id="stockCodeInput" value="{if condition="$note"}{$note.stock_code|default=''}{/if}">
+                        <input type="hidden" name="stock_name" id="stockNameInput" value="{if condition="$note"}{$note.stock_name|default=''}{/if}">
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold"><i class="bi bi-type-bold me-1"></i>标题</label>
+                        <input type="text" class="form-control" name="title" id="noteTitle"
+                            placeholder="输入笔记标题..."
+                            value="{if condition="$note"}{$note.title|default=''}{/if}">
+                    </div>
+
+                    <div class="col-md-12">
+                        <label class="form-label fw-bold"><i class="bi bi-card-text me-1"></i>笔记内容</label>
+                        <textarea class="form-control" name="content" id="noteContent" rows="10"
+                            placeholder="记录你的炒股思路、分析、心得体会..."
+                            style="resize:vertical">{if condition="$note"}{$note.content|default=''}{/if}</textarea>
+                        <small class="text-muted d-block mt-1">支持HTML标签，可插入图片链接等</small>
+                    </div>
+
+                    <div class="col-md-12">
+                        <label class="form-label fw-bold"><i class="bi bi-tags me-1"></i>标签</label>
+                        <div class="d-flex gap-2 align-items-center flex-wrap mb-2" id="tagContainer">
+                            {foreach name="noteTagsArray" item="et"}
+                            <span class="badge bg-light text-dark me-1 mb-1 tag-badge">{$et} <i class="bi bi-x ms-1 remove-tag-btn" data-tag="{$et}" style="cursor:pointer"></i></span>
+                            {/foreach}
+                        </div>
+                        <div class="input-group input-group-sm">
+                            <select class="form-select" id="tagSelect" style="max-width:150px;">
+                                <option value="">选择已有标签...</option>
+                                {foreach name="myTags" item="mt"}
+                                <option value="{$mt}">{$mt}</option>
+                                {/foreach}
+                            </select>
+                            <input type="text" class="form-control" id="newTagInput" placeholder="或输入新标签..." maxlength="15" style="max-width:180px;">
+                            <button type="button" class="btn btn-success btn-sm" id="btnAddTagInline"><i class="bi bi-plus"></i></button>
+                        </div>
+                        <input type="hidden" name="tags" id="tagsHidden" value="{if condition="$note"}{$note.tags|default=''}{/if}">
+                    </div>
+
+                    <div class="col-12 mt-4 text-end">
+                        <button type="button" class="btn btn-outline-secondary me-2" onclick="location.href='/trading-notes'">
+                            <i class="bi bi-x-lg me-1"></i>取消
+                        </button>
+                        <button type="button" class="btn btn-warning me-2" id="btnSaveDraft">
+                            <i class="bi bi-archive me-1"></i>保存草稿
+                        </button>
+                        <button type="submit" class="btn btn-primary" id="btnPublishNote">
+                            <i class="bi bi-send me-1"></i>发布笔记
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>.remove-tag-btn:hover{color:#dc3545}.tag-badge{font-size:13px;padding:5px 10px;border-radius:12px}</style>
+
+<script>
+var selectedTags = [];
+{if condition="$note && $note.tags"}
+selectedTags = {$noteTagsJson};
+{/if}
+
+function refreshTagsDisplay() {
+    var container = document.getElementById('tagContainer');
+    container.innerHTML = selectedTags.map(function(t) {
+        return '<span class="badge bg-light text-dark me-1 mb-1 tag-badge">' + t + ' <i class="bi bi-x ms-1 remove-tag-btn" data-tag="' + t + '" style="cursor:pointer"></i></span>';
+    }).join('');
+    document.getElementById('tagsHidden').value = selectedTags.join(',');
+    container.querySelectorAll('.remove-tag-btn').forEach(function(el) {
+        el.addEventListener('click', function() {
+            selectedTags = selectedTags.filter(function(t){ return t !== el.getAttribute('data-tag'); });
+            refreshTagsDisplay();
+        });
+    });
+}
+
+refreshTagsDisplay();
+
+document.getElementById('btnAddTagInline').addEventListener('click', function() {
+    var selVal = document.getElementById('tagSelect').value;
+    var newTag = document.getElementById('newTagInput').value.trim();
+    var tagToAdd = selVal || newTag;
+    if (!tagToAdd) return;
+    if (selectedTags.indexOf(tagToAdd) === -1) {
+        if (selectedTags.length >= 10) { alert('最多只能添加10个标签'); return; }
+        selectedTags.push(tagToAdd);
+    }
+    document.getElementById('tagSelect').value = '';
+    document.getElementById('newTagInput').value = '';
+    refreshTagsDisplay();
+});
+
+document.getElementById('btnStockSearch').addEventListener('click', doStockSearch);
+document.getElementById('stockSearchInput').addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); doStockSearch(); } });
+
+function doStockSearch() {
+    var kw = document.getElementById('stockSearchInput').value.trim();
+    if (kw.length < 2) return;
+    fetch('/trading-notes?action=searchStock&keyword=' + encodeURIComponent(kw))
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            var box = document.getElementById('stockSearchResults');
+            if (!data.data || data.data.length === 0) {
+                box.innerHTML = '<p class="text-muted small py-2">未找到匹配的股票</p>';
+            } else {
+                var html = '<div class="list-group list-group-flush">';
+                data.data.forEach(function(s) {
+                    var cls = s.change_percent > 0 ? 'text-danger' : (s.change_percent < 0 ? 'text-success' : '');
+                    html += '<a href="#" class="list-group-item list-group-item-action stock-result-item" data-code="' + s.stock_code + '" data-name="' + s.stock_name + '">';
+                    html += '<strong>' + s.stock_code + '</strong> ' + s.stock_name;
+                    html += ' <span class="' + cls + '">' + s.close_price + '</span>';
+                    html += '</a>';
+                });
+                html += '</div>';
+                box.innerHTML = html;
+            }
+            box.style.display = 'block';
+            box.querySelectorAll('.stock-result-item').forEach(function(item) {
+                item.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    document.getElementById('stockCodeInput').value = this.getAttribute('data-code');
+                    document.getElementById('stockNameInput').value = this.getAttribute('data-name');
+                    document.getElementById('stockSearchInput').value = this.getAttribute('data-name');
+                    box.style.display = 'none';
+                });
+            });
+        });
+}
+
+document.getElementById('btnSaveDraft').addEventListener('click', function() {
+    document.querySelector('[name="action_type"]').value = 'draft';
+    document.getElementById('noteForm').dispatchEvent(new Event('submit'));
+});
+document.getElementById('btnPublishNote').addEventListener('click', function() {
+    document.querySelector('[name="action_type"]').value = 'publish';
+});
+
+var hiddenActionType = document.createElement('input');
+hiddenActionType.type = 'hidden';
+hiddenActionType.name = 'action_type';
+hiddenActionType.value = 'publish';
+document.getElementById('noteForm').appendChild(hiddenActionType);
+
+document.getElementById('noteForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    var title = document.getElementById('noteTitle').value.trim();
+    var content = document.getElementById('noteContent').value.trim();
+    if (!title) { alert('请输入标题'); return; }
+    if (!content) { alert('请输入内容'); return; }
+
+    var formData = new FormData(this);
+    fetch(this.action, { method:'POST', body:formData })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            alert(data.message);
+            if (data.code === 200) location.href = '/trading_notes/index';
+        });
+});
+</script>
+{/block}

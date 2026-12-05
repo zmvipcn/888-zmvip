@@ -1,0 +1,463 @@
+{extend name="public/layout" /}
+{block name="content"}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="mb-0"><i class="bi bi-chat-dots me-2"></i>{:$isAdmin ? '用户反馈管理' : '帮助与反馈'}</h4>
+</div>
+
+{if $isAdmin}
+<div class="row">
+    <div class="col-lg-5 mb-4">
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="bi bi-download me-2"></i>APP下载</h5>
+            </div>
+            <div class="card-body" id="appDownloadArea">
+                <div class="text-center">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <p class="mt-2">加载中...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-7 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-list-ul me-2"></i>用户反馈列表</h5>
+            </div>
+    <div class="card-body">
+        {if condition="!empty($feedbackList)"}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>用户</th>
+                        <th>标题</th>
+                        <th>类型</th>
+                        <th>状态</th>
+                        <th>提交时间</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {foreach name="feedbackList" item="item"}
+                    <tr>
+                        <td>{$item.id}</td>
+                        <td>
+                            {$item.real_name|default=$item.username|default='未知'}
+                            <br><small class="text-muted">ID: {$item.user_id}</small>
+                        </td>
+                        <td>{$item.title}</td>
+                        <td>
+                            {if $item['type'] == 'bug'}
+                            <span class="badge bg-danger">Bug反馈</span>
+                            {elseif $item['type'] == 'suggestion'}
+                            <span class="badge bg-primary">功能建议</span>
+                            {elseif $item['type'] == 'question'}
+                            <span class="badge bg-info">问题咨询</span>
+                            {else}
+                            <span class="badge bg-secondary">其他</span>
+                            {/if}
+                        </td>
+                        <td>
+                            {if $item['status'] == 'pending'}
+                            <span class="badge bg-warning">待处理</span>
+                            {elseif $item['status'] == 'processing'}
+                            <span class="badge bg-info">处理中</span>
+                            {elseif $item['status'] == 'resolved'}
+                            <span class="badge bg-success">已解决</span>
+                            {else}
+                            <span class="badge bg-secondary">已关闭</span>
+                            {/if}
+                        </td>
+                        <td>{$item.created_at}</td>
+                        <td>
+                            <a href="/feedback/detail?id={$item.id}" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-eye"></i> 查看
+                            </a>
+                        </td>
+                    </tr>
+                    {/foreach}
+                </tbody>
+            </table>
+        </div>
+        {else}
+        <div class="text-center text-muted py-5">
+            <i class="bi bi-inbox fs-1"></i>
+            <p class="mt-2">暂无用户反馈</p>
+        </div>
+        {/if}
+    </div>
+</div>
+{else}
+<div class="row">
+    <div class="col-lg-5 mb-4">
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="bi bi-download me-2"></i>APP下载</h5>
+            </div>
+            <div class="card-body" id="appDownloadArea">
+                <div class="text-center">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <p class="mt-2">加载中...</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-send me-2"></i>提交反馈</h5>
+            </div>
+            <div class="card-body">
+                <form id="feedbackForm">
+                    <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                    <div class="mb-3">
+                        <label class="form-label">反馈类型 <span class="text-danger">*</span></label>
+                        <select class="form-select" name="type" id="feedbackType" required>
+                            <option value="bug">Bug反馈</option>
+                            <option value="suggestion">功能建议</option>
+                            <option value="question">问题咨询</option>
+                            <option value="other">其他</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">反馈标题 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" name="title" id="feedbackTitle" placeholder="请简要描述您的问题" maxlength="200" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">详细描述 <span class="text-danger">*</span></label>
+                        <textarea class="form-control" name="content" id="feedbackContent" rows="5" placeholder="请详细描述您遇到的问题或建议..." required></textarea>
+                    </div>
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary" id="submitBtn">
+                            <i class="bi bi-send me-1"></i>提交反馈
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-7 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-list-ul me-2"></i>我的反馈记录</h5>
+            </div>
+            <div class="card-body">
+                {if condition="!empty($feedbackList)"}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead class="table-light">
+                            <tr>
+                                <th>标题</th>
+                                <th>类型</th>
+                                <th>状态</th>
+                                <th>提交时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {foreach name="feedbackList" item="item"}
+                            <tr>
+                                <td>{$item.title}</td>
+                                <td>
+                                    {if $item['type'] == 'bug'}
+                                    <span class="badge bg-danger">Bug反馈</span>
+                                    {elseif $item['type'] == 'suggestion'}
+                                    <span class="badge bg-primary">功能建议</span>
+                                    {elseif $item['type'] == 'question'}
+                                    <span class="badge bg-info">问题咨询</span>
+                                    {else}
+                                    <span class="badge bg-secondary">其他</span>
+                                    {/if}
+                                </td>
+                                <td>
+                                    {if $item['status'] == 'pending'}
+                                    <span class="badge bg-warning">待处理</span>
+                                    {elseif $item['status'] == 'processing'}
+                                    <span class="badge bg-info">处理中</span>
+                                    {elseif $item['status'] == 'resolved'}
+                                    <span class="badge bg-success">已解决</span>
+                                    {else}
+                                    <span class="badge bg-secondary">已关闭</span>
+                                    {/if}
+                                </td>
+                                <td>{$item.created_at}</td>
+                                <td>
+                                    <a href="/feedback/detail?id={$item.id}" class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-eye"></i> 查看
+                                    </a>
+                                </td>
+                            </tr>
+                            {/foreach}
+                        </tbody>
+                    </table>
+                </div>
+                {else}
+                <div class="text-center text-muted py-5">
+                    <i class="bi bi-inbox fs-1"></i>
+                    <p class="mt-2">暂无反馈记录</p>
+                </div>
+                {/if}
+            </div>
+        </div>
+    </div>
+</div>
+{/if}
+
+<div class="row mt-4">
+    <div class="col-12 mb-4">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0"><i class="bi bi-book me-2"></i>帮助文档</h5>
+            </div>
+            <div class="px-3 pt-3 pb-0" id="helpCatTagArea" style="display:none">
+                <div class="d-flex flex-wrap gap-2" id="helpCatTags"></div>
+            </div>
+            <div class="card-body" id="helpDocsArea">
+                <div class="text-center py-3"><div class="spinner-border text-success"></div><p class="mt-2 small">加载中...</p></div>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    loadAppInfo();
+    loadHelpDocs();
+});
+
+function loadAppInfo() {
+    fetch('/help/getAppInfo')
+        .then(r => r.json())
+        .then(data => {
+            if (data.code === 200 && data.data.app) {
+                const app = data.data.app;
+                const container = document.getElementById('appDownloadArea');
+                
+                let html = '<div class="text-center">';
+                html += '<i class="bi bi-phone fs-1 text-primary"></i>';
+                html += '<h5 class="mt-2">v' + app.version + '</h5>';
+                html += '<p class="text-muted small">' + (app.platform === 'android' ? 'Android' : (app.platform === 'ios' ? 'iOS' : 'Android / iOS')) + ' | ' + formatFileSize(app.file_size) + '</p>';
+                
+                if (app.update_log) {
+                    html += '<div class="text-start small text-muted mb-3" style="max-height:100px;overflow-y:auto;">';
+                    html += '<strong>更新说明：</strong><br>' + app.update_log.replace(/\n/g, '<br>');
+                    html += '</div>';
+                }
+                
+                html += '<a href="/help/downloadApp" target="_blank" class="btn btn-primary">';
+                html += '<i class="bi bi-download me-1"></i>下载最新版本';
+                html += '</a>';
+                html += '</div>';
+                
+                container.innerHTML = html;
+            } else {
+                document.getElementById('appDownloadArea').innerHTML = '<div class="text-center text-muted"><i class="bi bi-x-circle fs-1"></i><p class="mt-2">暂无APP版本</p></div>';
+            }
+        })
+        .catch(() => {
+            document.getElementById('appDownloadArea').innerHTML = '<div class="text-center text-muted"><i class="bi bi-x-circle fs-1"></i><p class="mt-2">加载失败</p></div>';
+        });
+}
+
+function formatFileSize(bytes) {
+    if (bytes === 0) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+var helpCategories = [];
+var helpAllDocs = [];
+var selectedHelpCatId = 0;
+
+function loadHelpDocs(categoryId) {
+    if (categoryId !== undefined) selectedHelpCatId = categoryId;
+    var url = '/api/help/docs';
+    fetch(url)
+        .then(r => r.json())
+        .then(data => {
+            if (data.code === 200) {
+                helpCategories = data.data.categories || [];
+                helpAllDocs = data.data.docs || [];
+                renderHelpCatTags();
+                renderHelpDocsByCat();
+            } else {
+                document.getElementById('helpDocsArea').innerHTML = '<div class="text-center text-muted py-3"><i class="bi bi-x-circle"></i><p>加载失败</p></div>';
+            }
+        })
+        .catch(() => {
+            document.getElementById('helpDocsArea').innerHTML = '<div class="text-center text-muted py-3"><i class="bi bi-x-circle"></i><p>加载失败</p></div>';
+        });
+}
+
+function renderHelpCatTags() {
+    var container = document.getElementById('helpCatTags');
+    if (!container) return;
+    var catArea = document.getElementById('helpCatTagArea');
+    if (helpCategories.length === 0 && helpAllDocs.length === 0) {
+        if (catArea) catArea.style.display = 'none';
+        return;
+    }
+    if (catArea) catArea.style.display = 'block';
+
+    var html = '';
+    html += '<button type="button" class="btn btn-sm ' + (selectedHelpCatId === 0 ? 'btn-primary' : 'btn-outline-primary') + ' rounded-pill" onclick="selectHelpCat(0)">全部</button>';
+    helpCategories.forEach(function(c) {
+        html += '<button type="button" class="btn btn-sm ' + (selectedHelpCatId === c.id ? 'btn-primary' : 'btn-outline-primary') + ' rounded-pill" onclick="selectHelpCat(' + c.id + ')">' + c.name + '</button>';
+    });
+    container.innerHTML = html;
+}
+
+function selectHelpCat(catId) {
+    selectedHelpCatId = catId;
+    renderHelpCatTags();
+    renderHelpDocsByCat();
+}
+
+function renderHelpDocsByCat() {
+    var container = document.getElementById('helpDocsArea');
+
+    var filteredDocs;
+    if (selectedHelpCatId === 0) {
+        filteredDocs = helpAllDocs;
+    } else {
+        filteredDocs = helpAllDocs.filter(function(d) { return (d.category_id || 0) === selectedHelpCatId; });
+    }
+
+    if (filteredDocs.length === 0) {
+        container.innerHTML = '<div class="text-center text-muted py-5"><i class="bi bi-journal fs-1"></i><p class="mt-2">暂无帮助文档</p></div>';
+        return;
+    }
+
+    var catNames = {};
+    helpCategories.forEach(function(c) { catNames[c.id] = c.name; });
+
+    var html = '';
+
+    if (selectedHelpCatId === 0) {
+        var grouped = {};
+        filteredDocs.forEach(function(d) {
+            var cid = d.category_id || 0;
+            if (!grouped[cid]) grouped[cid] = [];
+            grouped[cid].push(d);
+        });
+
+        Object.keys(grouped).forEach(function(cid) {
+            var catName = catNames[cid] || '未分类';
+            html += '<h6 class="text-primary mt-0 mb-2 ps-2" style="font-size:14px;font-weight:bold">' + catName + '</h6>';
+            html += '<div class="list-group mb-3">';
+            grouped[cid].forEach(function(d) {
+                html += buildDocItem(d);
+            });
+            html += '</div>';
+        });
+    } else {
+        var catName = catNames[selectedHelpCatId] || '未分类';
+        html += '<h6 class="text-primary mt-0 mb-2 ps-2" style="font-size:14px;font-weight:bold">' + catName + '</h6>';
+        html += '<div class="list-group mb-3">';
+        filteredDocs.forEach(function(d) {
+            html += buildDocItem(d);
+        });
+        html += '</div>';
+    }
+
+    container.innerHTML = html;
+}
+
+function buildDocItem(d) {
+    var html = '';
+    html += '<div class="list-group-item list-group-item-action">';
+    html += '<div class="d-flex justify-content-between align-items-start">';
+    html += '<div>';
+    html += '<strong>' + d.title + '</strong>';
+    if (d.content) {
+        var preview = d.content.replace(/<[^>]+>/g, '').substring(0, 80);
+        html += '<br><small class="text-muted">' + preview + (preview.length >= 80 ? '...' : '') + '</small>';
+    }
+    html += '</div>';
+    html += '<small class="text-muted">' + d.created_at.substring(0, 10) + '</small>';
+    html += '</div>';
+    if (d.content) {
+        html += '<div class="mt-2 d-none" id="helpContent' + d.id + '"><hr><div class="small">' + d.content + '</div></div>';
+        html += '<button type="button" class="btn btn-sm btn-link p-0 mt-1" onclick="toggleHelpContent(' + d.id + ')"><i class="bi bi-chevron-down me-1"></i>展开详情</button>';
+    }
+    html += '</div>';
+    return html;
+}
+
+function toggleHelpContent(id) {
+    var el = document.getElementById('helpContent' + id);
+    el.classList.toggle('d-none');
+}
+</script>
+
+{if !$isAdmin}
+<script>
+document.getElementById('feedbackForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    var submitBtn = document.getElementById('submitBtn');
+    var originalText = submitBtn.innerHTML;
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>提交中...';
+    
+    var title = document.getElementById('feedbackTitle').value.trim();
+    var content = document.getElementById('feedbackContent').value.trim();
+    var type = document.getElementById('feedbackType').value;
+    
+    if (!title) {
+        alert('请填写反馈标题');
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+        return;
+    }
+    
+    if (!content) {
+        alert('请填写反馈内容');
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+        return;
+    }
+    
+    var formData = new FormData();
+    formData.append('title', title);
+    formData.append('content', content);
+    formData.append('type', type);
+    formData.append('csrf_token', '{$csrf_token}');
+    
+    var submitUrl = '/feedback/submit';
+    
+    fetch(submitUrl, {
+        method: 'POST',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: formData
+    })
+    .then(function(response) {
+        return response.json();
+    })
+    .then(function(data) {
+        if (data.code === 200) {
+            alert(data.msg);
+            location.reload();
+        } else {
+            alert(data.msg || '提交失败');
+        }
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+    })
+    .catch(function(error) {
+        alert('提交失败，请稍后重试');
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+    });
+});
+</script>
+{/if}
+{/block}

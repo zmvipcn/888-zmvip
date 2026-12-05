@@ -1,0 +1,1024 @@
+{extend name="public/admin_layout" /}
+{block name="content"}
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="bi bi-gear"></i> 系统设置</h5>
+    </div>
+    <div class="card-body">
+        <ul class="nav nav-tabs mb-4" id="settingsTabs">
+            <li class="nav-item">
+                <a class="nav-link active" data-bs-toggle="tab" href="#basicSettings">基础设置</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" data-bs-toggle="tab" href="#smsSettings">短信配置</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" data-bs-toggle="tab" href="#emailSettings">邮箱配置</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" data-bs-toggle="tab" href="#ossSettings">OSS配置</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" data-bs-toggle="tab" href="#donateSettings">打赏作者</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" data-bs-toggle="tab" href="#securitySettings">安全设置</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" data-bs-toggle="tab" href="#systemInfo">系统信息</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" data-bs-toggle="tab" href="#systemMaintenance">系统维护</a>
+            </li>
+        </ul>
+        
+        <div class="tab-content">
+            <div class="tab-pane fade show active" id="basicSettings">
+                <form method="post">
+                    <input type="hidden" name="action" value="update_settings">
+                    <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">网站名称</label>
+                            <input type="text" class="form-control" name="settings[site_name]" value="{$settings['site_name']|default='炒股记录管理系统'}">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">网站 URL</label>
+                            <input type="text" class="form-control" name="settings[site_url]" value="{$settings['site_url']|default=''}">
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">股票刷新间隔（秒）</label>
+                            <input type="number" class="form-control" name="settings[stock_refresh_interval]" value="{$settings['stock_refresh_interval']|default=30}">
+                        </div>
+                    </div>
+                    
+                    <hr>
+                    
+                    <h6 class="mb-3">用户注册设置</h6>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">允许新用户注册</label>
+                            <select class="form-select" name="settings[allow_register]">
+                                <option value="1" {($settings['allow_register'] ?? '1') == '1' ? 'selected' : ''}>是</option>
+                                <option value="0" {($settings['allow_register'] ?? '1') == '0' ? 'selected' : ''}>否</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">新用户默认角色</label>
+                            <select class="form-select" name="settings[default_role]">
+                                <option value="user" {($settings['default_role'] ?? 'user') == 'user' ? 'selected' : ''}>普通用户</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <hr>
+                    
+                    <h6 class="mb-3">登录页面设置</h6>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">登录页标题</label>
+                            <input type="text" class="form-control" name="settings[login_page_title]" value="{$settings['login_page_title']|default='炒股记录管理系统'}">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">登录页副标题</label>
+                            <input type="text" class="form-control" name="settings[login_page_subtitle]" value="{$settings['login_page_subtitle']|default='专业的股票投资记录与分析平台'}">
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">登录页特性列表（每行一个特性）</label>
+                        <textarea class="form-control" name="settings[login_page_features]" rows="4" placeholder="每行一个特性，格式：特性图标|特性文字">{$settings['login_page_features']|default=''}</textarea>
+                        <small class="text-muted">每行一个特性，格式：图标类名|特性文字。图标类名参考：<a href="https://icons.getbootstrap.com/" target="_blank">Bootstrap Icons</a>。默认值：bi-graph-up|实时股票行情追踪、bi-calculator|投资收益分析、bi-wallet2|资金流水管理、bi-people|多用户协作功能</small>
+                    </div>
+                    
+                    <hr>
+                    
+                    <h6 class="mb-3">备案信息设置</h6>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">备案起始年份</label>
+                            <input type="number" class="form-control" name="settings[icp_start_year]" value="{$settings['icp_start_year']|default='2024'}" min="2000" max="2099">
+                            <small class="text-muted">年份将自动显示为：起始年份-当前年份</small>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">ICP备案号</label>
+                            <input type="text" class="form-control" name="settings[icp_number]" value="{$settings['icp_number']|default=''}" placeholder="如：京ICP备XXXXXXXX号">
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">公安备案号</label>
+                            <input type="text" class="form-control" name="settings[police_icp_number]" value="{$settings['police_icp_number']|default=''}" placeholder="如：京公网安备XXXXXXXXXXX号">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">版权所有者</label>
+                            <input type="text" class="form-control" name="settings[copyright_owner]" value="{$settings['copyright_owner']|default=''}" placeholder="如：XXX科技有限公司">
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-save"></i> 保存设置
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary ms-2" onclick="location.reload()">
+                            <i class="bi bi-arrow-counterclockwise"></i> 重置
+                        </button>
+                    </div>
+                </form>
+                
+                {if condition="$currentUser['id'] == 1000"}
+                <hr class="my-4">
+                
+                <h6 class="mb-3 text-danger"><i class="bi bi-shield-lock"></i> 管理后台安全设置</h6>
+                
+                <form method="post" action="/admin/settings/updateAdminPassword" id="adminPasswordForm">
+                    <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                    
+                    <div class="alert alert-warning">
+                        <i class="bi bi-exclamation-triangle"></i> 设置管理后台进入密码后，所有管理员进入管理后台时需要输入此密码
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">管理后台进入密码</label>
+                            <input type="password" class="form-control" name="admin_access_password" placeholder="设置管理后台进入密码">
+                            <small class="text-muted">留空则不修改密码</small>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">确认管理后台密码</label>
+                            <input type="password" class="form-control" name="admin_access_password_confirm" placeholder="再次输入密码确认">
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="clearPassword" name="clear_password" value="1">
+                            <label class="form-check-label" for="clearPassword">
+                                清除管理后台密码（取消密码验证）
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-shield-lock"></i> 保存管理后台密码
+                    </button>
+                </form>
+                {/if}
+            </div>
+            
+            <div class="tab-pane fade" id="smsSettings">
+                <form method="post">
+                    <input type="hidden" name="action" value="update_settings">
+                    <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle"></i> 短信服务用于找回密码、绑定手机、验证码验证等功能
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">短信服务商</label>
+                            <select class="form-select" name="settings[sms_provider]" id="sms_provider">
+                                <option value="" {($settings['sms_provider'] ?? '') == '' ? 'selected' : ''}>未启用</option>
+                                <option value="aliyun" {($settings['sms_provider'] ?? '') == 'aliyun' ? 'selected' : ''}>阿里云短信</option>
+                                <option value="tencent" {($settings['sms_provider'] ?? '') == 'tencent' ? 'selected' : ''}>腾讯云短信</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">短信签名</label>
+                            <input type="text" class="form-control" name="settings[sms_sign_name]" value="{$settings['sms_sign_name']|default=''}" placeholder="如：炒股记录系统">
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">验证码模板ID</label>
+                            <input type="text" class="form-control" name="settings[sms_template_code]" value="{$settings['sms_template_code']|default=''}" placeholder="短信模板ID">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">验证码有效期（分钟）</label>
+                            <input type="number" class="form-control" name="settings[sms_code_expire]" value="{$settings['sms_code_expire']|default=5}">
+                        </div>
+                    </div>
+                    
+                    <hr class="my-4">
+                    
+                    <h6 class="mb-3"><i class="bi bi-cloud"></i> 阿里云短信配置</h6>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">AccessKey ID</label>
+                            <input type="text" class="form-control" name="settings[aliyun_access_key_id]" value="{$settings['aliyun_access_key_id']|default=''}" autocomplete="off">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">AccessKey Secret</label>
+                            <input type="password" class="form-control" name="settings[aliyun_access_key_secret]" value="{$settings['aliyun_access_key_secret']|default=''}" autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">短信区域节点</label>
+                            <input type="text" class="form-control" name="settings[aliyun_sms_region]" value="{$settings['aliyun_sms_region']|default='cn-hangzhou'}" placeholder="如：cn-hangzhou">
+                            <small class="text-muted">默认：cn-hangzhou</small>
+                        </div>
+                    </div>
+                    
+                    <hr class="my-4">
+                    
+                    <h6 class="mb-3"><i class="bi bi-tencent"></i> 腾讯云短信配置</h6>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">SecretId</label>
+                            <input type="text" class="form-control" name="settings[tencent_secret_id]" value="{$settings['tencent_secret_id']|default=''}" autocomplete="off">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">SecretKey</label>
+                            <input type="password" class="form-control" name="settings[tencent_secret_key]" value="{$settings['tencent_secret_key']|default=''}" autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">短信应用ID (SdkAppId)</label>
+                            <input type="text" class="form-control" name="settings[tencent_sms_app_id]" value="{$settings['tencent_sms_app_id']|default=''}">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">短信区域</label>
+                            <input type="text" class="form-control" name="settings[tencent_sms_region]" value="{$settings['tencent_sms_region']|default='ap-guangzhou'}" placeholder="如：ap-guangzhou">
+                            <small class="text-muted">默认：ap-guangzhou</small>
+                        </div>
+                    </div>
+                    
+                    <hr class="my-4">
+                    
+                    <h6 class="mb-3"><i class="bi bi-send"></i> 测试短信发送</h6>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">测试手机号</label>
+                            <input type="text" class="form-control" id="test_sms_phone" placeholder="输入手机号测试短信配置">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">&nbsp;</label>
+                            <button type="button" class="btn btn-outline-success d-block" onclick="testSms()">
+                                <i class="bi bi-send"></i> 发送测试短信
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-save"></i> 保存设置
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary ms-2" onclick="location.reload()">
+                            <i class="bi bi-arrow-counterclockwise"></i> 重置
+                        </button>
+                    </div>
+                </form>
+            </div>
+            
+            <div class="tab-pane fade" id="emailSettings">
+                <form method="post">
+                    <input type="hidden" name="action" value="update_settings">
+                    <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle"></i> 邮箱服务用于找回密码、绑定邮箱、验证码验证等功能
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">启用邮箱服务</label>
+                            <select class="form-select" name="settings[email_enabled]">
+                                <option value="0" {:($settings['email_enabled'] ?? '0') == '0' ? 'selected' : ''}>否</option>
+                                <option value="1" {:($settings['email_enabled'] ?? '0') == '1' ? 'selected' : ''}>是</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">验证码有效期（分钟）</label>
+                            <input type="number" class="form-control" name="settings[email_code_expire]" value="{$settings['email_code_expire']|default=10}">
+                        </div>
+                    </div>
+                    
+                    <hr class="my-4">
+                    
+                    <h6 class="mb-3"><i class="bi bi-envelope"></i> SMTP 邮箱配置</h6>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">SMTP 服务器</label>
+                            <input type="text" class="form-control" name="settings[smtp_host]" value="{$settings['smtp_host']|default=''}" placeholder="如：smtp.qq.com">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">SMTP 端口</label>
+                            <input type="number" class="form-control" name="settings[smtp_port]" value="{$settings['smtp_port']|default=465}">
+                            <small class="text-muted">SSL 通常为 465，TLS 通常为 587</small>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">SMTP 用户名</label>
+                            <input type="text" class="form-control" name="settings[smtp_username]" value="{$settings['smtp_username']|default=''}" placeholder="邮箱地址">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">SMTP 密码</label>
+                            <input type="password" class="form-control" name="settings[smtp_password]" value="{$settings['smtp_password']|default=''}" autocomplete="off">
+                            <small class="text-muted">QQ邮箱需使用授权码</small>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">发件人名称</label>
+                            <input type="text" class="form-control" name="settings[smtp_from_name]" value="{$settings['smtp_from_name']|default='炒股记录系统'}">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">加密方式</label>
+                            <select class="form-select" name="settings[smtp_encryption]">
+                                <option value="ssl" {($settings['smtp_encryption'] ?? 'ssl') == 'ssl' ? 'selected' : ''}>SSL</option>
+                                <option value="tls" {($settings['smtp_encryption'] ?? 'ssl') == 'tls' ? 'selected' : ''}>TLS</option>
+                                <option value="none" {($settings['smtp_encryption'] ?? 'ssl') == 'none' ? 'selected' : ''}>无加密</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <hr class="my-4">
+                    
+                    <h6 class="mb-3"><i class="bi bi-send"></i> 测试邮件发送</h6>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">测试邮箱</label>
+                            <input type="email" class="form-control" id="test_email" placeholder="输入邮箱测试邮件配置">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">&nbsp;</label>
+                            <button type="button" class="btn btn-outline-success d-block" onclick="testEmail()">
+                                <i class="bi bi-send"></i> 发送测试邮件
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-save"></i> 保存设置
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary ms-2" onclick="location.reload()">
+                            <i class="bi bi-arrow-counterclockwise"></i> 重置
+                        </button>
+                    </div>
+                </form>
+            </div>
+            
+            <div class="tab-pane fade" id="ossSettings">
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i> OSS云存储用于存储图片、视频、文件等，支持加密上传
+                </div>
+                
+                <ul class="nav nav-pills mb-3" id="ossProviderTabs">
+                    <li class="nav-item">
+                        <a class="nav-link active" data-bs-toggle="pill" href="#aliyunOss" onclick="loadOssConfig('aliyun')">阿里云OSS</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" data-bs-toggle="pill" href="#tencentOss" onclick="loadOssConfig('tencent')">腾讯云COS</a>
+                    </li>
+                </ul>
+                
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="aliyunOss">
+                        <form id="aliyunOssForm">
+                            <input type="hidden" name="provider" value="aliyun">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">AccessKey ID</label>
+                                    <input type="text" class="form-control" name="access_key" id="aliyun_access_key">
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">AccessKey Secret</label>
+                                    <div class="input-group">
+                                        <input type="password" class="form-control" name="secret_key" id="aliyun_secret_key" autocomplete="off">
+                                        <button type="button" class="btn btn-outline-secondary" onclick="togglePasswordVisibility('aliyun_secret_key')">
+                                            <i class="bi bi-eye" id="aliyun_secret_key_icon"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Bucket名称</label>
+                                    <input type="text" class="form-control" name="bucket" id="aliyun_bucket">
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Endpoint</label>
+                                    <input type="text" class="form-control" name="endpoint" id="aliyun_endpoint" placeholder="如：oss-cn-hangzhou.aliyuncs.com">
+                                    <small class="text-muted">内网Endpoint可提高上传速度</small>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <div class="form-check">
+                                        <input type="checkbox" name="is_default" value="1" class="form-check-input" id="aliyun_is_default">
+                                        <label class="form-check-label" for="aliyun_is_default">设为默认存储</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <div class="form-check">
+                                        <input type="checkbox" name="status" value="1" class="form-check-input" id="aliyun_status" checked>
+                                        <label class="form-check-label" for="aliyun_status">启用</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <button type="button" class="btn btn-primary" onclick="saveOssConfig('aliyun')">
+                                    <i class="bi bi-save"></i> 保存配置
+                                </button>
+                                <button type="button" class="btn btn-outline-success" onclick="testOss('aliyun')">
+                                    <i class="bi bi-check-circle"></i> 测试连接
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                    
+                    <div class="tab-pane fade" id="tencentOss">
+                        <form id="tencentOssForm">
+                            <input type="hidden" name="provider" value="tencent">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">SecretId</label>
+                                    <input type="text" class="form-control" name="access_key" id="tencent_access_key">
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">SecretKey</label>
+                                    <div class="input-group">
+                                        <input type="password" class="form-control" name="secret_key" id="tencent_secret_key" autocomplete="off">
+                                        <button type="button" class="btn btn-outline-secondary" onclick="togglePasswordVisibility('tencent_secret_key')">
+                                            <i class="bi bi-eye" id="tencent_secret_key_icon"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Bucket名称</label>
+                                    <input type="text" class="form-control" name="bucket" id="tencent_bucket">
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Region</label>
+                                    <input type="text" class="form-control" name="region" id="tencent_region" placeholder="如：ap-guangzhou">
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <div class="form-check">
+                                        <input type="checkbox" name="is_default" value="1" class="form-check-input" id="tencent_is_default">
+                                        <label class="form-check-label" for="tencent_is_default">设为默认存储</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <div class="form-check">
+                                        <input type="checkbox" name="status" value="1" class="form-check-input" id="tencent_status" checked>
+                                        <label class="form-check-label" for="tencent_status">启用</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <button type="button" class="btn btn-primary" onclick="saveOssConfig('tencent')">
+                                    <i class="bi bi-save"></i> 保存配置
+                                </button>
+                                <button type="button" class="btn btn-outline-success" onclick="testOss('tencent')">
+                                    <i class="bi bi-check-circle"></i> 测试连接
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                
+                <div class="alert alert-warning mt-3">
+                    <i class="bi bi-shield-check"></i> <strong>安全提示：</strong>所有上传到OSS的文件都会自动进行AES-256加密，下载时自动解密。视频文件采用分段加密。
+                </div>
+            </div>
+
+            <div class="tab-pane fade" id="donateSettings">
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i> 配置APP"打赏作者"页面展示内容，包括标题、说明文字和收款码图片
+                </div>
+                <form method="post" id="donateForm">
+                    <input type="hidden" name="action" value="update_settings">
+                    <input type="hidden" name="csrf_token" value="{$csrf_token}">
+
+                    <div class="mb-3">
+                        <label class="form-label">页面标题 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" name="settings[donate_title]" id="donate_title" value="{$settings['donate_title']|default='支持作者'}" placeholder="如：支持作者、打赏作者、请我喝杯咖啡等">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">页面内容</label>
+                        <textarea class="form-control" name="settings[donate_content]" id="donate_content" rows="4" placeholder="输入打赏页面的说明文字，支持HTML">{$settings['donate_content']|default=''}</textarea>
+                        <small class="text-muted">支持HTML标签，用于显示感谢语、使用说明等</small>
+                    </div>
+
+                    <hr>
+
+                    <h6 class="mb-3"><i class="bi bi-wechat text-success"></i> 微信收款码</h6>
+                    <div class="mb-3">
+                        <label class="form-label">微信收款码图片</label>
+                        <div class="d-flex align-items-center gap-3 mb-2">
+                            {if condition="isset($settings['donate_wechat_qr']) && $settings['donate_wechat_qr']"}
+                            <img src="{$settings['donate_wechat_qr']}" id="wechatQrPreview" class="rounded border" style="max-width:150px;max-height:150px;object-fit:contain;">
+                            {else /}
+                            <img src="" id="wechatQrPreview" class="rounded border d-none" style="max-width:150px;max-height:150px;object-fit:contain;">
+                            {/if}
+                            <div>
+                                <input type="file" class="form-control" id="wechatQrFile" accept="image/*" onchange="uploadDonateImage('wechat')">
+                                <input type="hidden" name="settings[donate_wechat_qr]" id="donate_wechat_qr" value="{$settings['donate_wechat_qr']|default=''}">
+                                <small class="text-muted d-block mt-1">建议尺寸 200x200px，支持JPG/PNG</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr>
+
+                    <h6 class="mb-3"><i class="bi bi-alipay text-primary"></i> 支付宝收款码</h6>
+                    <div class="mb-3">
+                        <label class="form-label">支付宝收款码图片</label>
+                        <div class="d-flex align-items-center gap-3 mb-2">
+                            {if condition="isset($settings['donate_alipay_qr']) && $settings['donate_alipay_qr']"}
+                            <img src="{$settings['donate_alipay_qr']}" id="alipayQrPreview" class="rounded border" style="max-width:150px;max-height:150px;object-fit:contain;">
+                            {else /}
+                            <img src="" id="alipayQrPreview" class="rounded border d-none" style="max-width:150px;max-height:150px;object-fit:contain;">
+                            {/if}
+                            <div>
+                                <input type="file" class="form-control" id="alipayQrFile" accept="image/*" onchange="uploadDonateImage('alipay')">
+                                <input type="hidden" name="settings[donate_alipay_qr]" id="donate_alipay_qr" value="{$settings['donate_alipay_qr']|default=''}">
+                                <small class="text-muted d-block mt-1">建议尺寸 200x200px，支持JPG/PNG</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-save"></i> 保存打赏配置
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="tab-pane fade" id="securitySettings">
+                <form method="post">
+                    <input type="hidden" name="action" value="update_settings">
+                    <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">登录失败锁定次数</label>
+                            <input type="number" class="form-control" name="settings[login_fail_limit]" value="{$settings['login_fail_limit']|default=5}">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">锁定时间（分钟）</label>
+                            <input type="number" class="form-control" name="settings[lock_time]" value="{$settings['lock_time']|default=30}">
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-save"></i> 保存设置
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary ms-2" onclick="location.reload()">
+                            <i class="bi bi-arrow-counterclockwise"></i> 重置
+                        </button>
+                    </div>
+                </form>
+            </div>
+            
+            <div class="tab-pane fade" id="systemInfo">
+                <div id="systemInfoContent">
+                    <div class="text-center py-5">
+                        <div class="spinner-border text-primary" role="status"></div>
+                        <p class="mt-2">加载中...</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="tab-pane fade" id="systemMaintenance">
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <div class="card">
+                            <div class="card-body text-center">
+                                <i class="bi bi-trash fs-1 text-warning"></i>
+                                <h6 class="mt-2">清除缓存</h6>
+                                <p class="small text-muted">清除系统运行缓存</p>
+                                <form method="post" style="display:inline">
+                                    <input type="hidden" name="action" value="clear_cache">
+                                    <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                                    <button type="submit" class="btn btn-warning btn-sm">
+                                        <i class="bi bi-trash"></i> 清除缓存
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="card">
+                            <div class="card-body text-center">
+                                <i class="bi bi-download fs-1 text-info"></i>
+                                <h6 class="mt-2">数据备份</h6>
+                                <p class="small text-muted">备份数据库数据</p>
+                                <button type="button" class="btn btn-info btn-sm" onclick="alert('请使用宝塔面板进行数据库备份')">
+                                    <i class="bi bi-download"></i> 备份数据
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="card">
+                            <div class="card-body text-center">
+                                <i class="bi bi-info-circle fs-1 text-secondary"></i>
+                                <h6 class="mt-2">系统信息</h6>
+                                <p class="small text-muted">PHP {:PHP_VERSION} | ThinkPHP 8.1.4</p>
+                                <button type="button" class="btn btn-secondary btn-sm" disabled>
+                                    <i class="bi bi-info-circle"></i> 系统信息
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+function testSms() {
+    const phone = document.getElementById('test_sms_phone').value;
+    if (!phone) {
+        alert('请输入测试手机号');
+        return;
+    }
+    
+    const btn = event.target;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> 发送中...';
+    
+    fetch('/admin/settings/testSms', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: 'phone=' + encodeURIComponent(phone) + '&csrf_token={$csrf_token}'
+    })
+    .then(r => r.json())
+    .then(data => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-send"></i> 发送测试短信';
+        if (data.code === 200) {
+            alert('短信发送成功！请查收手机。');
+        } else {
+            alert('发送失败：' + (data.message || '未知错误'));
+        }
+    })
+    .catch(() => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-send"></i> 发送测试短信';
+        alert('网络错误，请稍后重试');
+    });
+}
+
+function testEmail() {
+    const email = document.getElementById('test_email').value;
+    if (!email) {
+        alert('请输入测试邮箱');
+        return;
+    }
+    
+    const btn = event.target;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> 发送中...';
+    
+    fetch('/admin/settings/testEmail', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: 'email=' + encodeURIComponent(email) + '&csrf_token={$csrf_token}'
+    })
+    .then(r => r.json())
+    .then(data => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-send"></i> 发送测试邮件';
+        if (data.code === 200) {
+            alert('邮件发送成功！请查收邮箱。');
+        } else {
+            alert('发送失败：' + (data.message || '未知错误'));
+        }
+    })
+    .catch(() => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-send"></i> 发送测试邮件';
+        alert('网络错误，请稍后重试');
+    });
+}
+
+function loadOssConfig(provider) {
+    fetch('/admin/settings/getOssConfig?provider=' + provider)
+        .then(r => r.json())
+        .then(data => {
+            if (data.code === 200 && data.data.config) {
+                const config = data.data.config;
+                document.getElementById(provider + '_access_key').value = config.access_key || '';
+                document.getElementById(provider + '_secret_key').value = config.secret_key || '';
+                document.getElementById(provider + '_bucket').value = config.bucket || '';
+                if (provider === 'aliyun') {
+                    document.getElementById(provider + '_endpoint').value = config.endpoint || '';
+                } else {
+                    document.getElementById(provider + '_region').value = config.region || '';
+                }
+                document.getElementById(provider + '_is_default').checked = config.is_default == 1;
+                document.getElementById(provider + '_status').checked = config.status == 1;
+            }
+        })
+        .catch(error => {
+            console.error('加载OSS配置失败:', error);
+        });
+}
+
+function togglePasswordVisibility(fieldId) {
+    const field = document.getElementById(fieldId);
+    const icon = document.getElementById(fieldId + '_icon');
+    if (field.type === 'password') {
+        field.type = 'text';
+        icon.classList.remove('bi-eye');
+        icon.classList.add('bi-eye-slash');
+    } else {
+        field.type = 'password';
+        icon.classList.remove('bi-eye-slash');
+        icon.classList.add('bi-eye');
+    }
+}
+
+function saveOssConfig(provider) {
+    const form = document.getElementById(provider + 'OssForm');
+    if (!form) {
+        alert('表单未找到');
+        return;
+    }
+    
+    const btn = event.target;
+    const originalText = btn.innerHTML;
+    
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> 保存中...';
+    
+    const formData = new FormData(form);
+    
+    fetch('/admin/settings/saveOssConfig', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+        if (data.code === 200) {
+            alert('OSS配置保存成功');
+        } else {
+            alert('保存失败：' + (data.message || '未知错误'));
+        }
+    })
+    .catch(error => {
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+        alert('网络错误：' + error.message);
+    });
+}
+
+function testOss(provider) {
+    const btn = event.target;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> 测试中...';
+    
+    const formData = new FormData();
+    formData.append('provider', provider);
+    
+    fetch('/admin/settings/testOss', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-check-circle"></i> 测试连接';
+        if (data.code === 200) {
+            alert('OSS连接测试成功！');
+        } else {
+            alert('连接失败：' + (data.message || '未知错误'));
+        }
+    })
+    .catch(() => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-check-circle"></i> 测试连接';
+        alert('网络错误，请稍后重试');
+    });
+}
+
+function loadSystemInfo() {
+    fetch('/admin/settings/getSystemInfo', {
+        credentials: 'same-origin',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json',
+            'Content-Type': 'application/json'
+        }
+    })
+        .then(function(response) {
+            console.log('Response status:', response.status);
+            if (!response.ok) {
+                throw new Error('HTTP error ' + response.status);
+            }
+            return response.json();
+        })
+        .then(data => {
+            console.log('System info response:', data);
+            if (data.code === 200) {
+                const info = data.data;
+                let html = '<div class="row">';
+                
+                html += '<div class="col-md-6"><div class="card mb-3"><div class="card-header bg-primary text-white"><h6 class="mb-0"><i class="bi bi-globe me-2"></i>网站信息</h6></div><div class="card-body">';
+                html += '<table class="table table-sm table-borderless mb-0">';
+                html += '<tr><td class="text-muted" style="width:120px;">网站名称</td><td>' + info.site_name + '</td></tr>';
+                html += '<tr><td class="text-muted">网站URL</td><td>' + info.site_url + '</td></tr>';
+                html += '<tr><td class="text-muted">服务器IP</td><td>' + info.server_ip + '</td></tr>';
+                html += '<tr><td class="text-muted">服务器时间</td><td>' + info.server_time + '</td></tr>';
+                html += '</table></div></div></div>';
+                
+                html += '<div class="col-md-6"><div class="card mb-3"><div class="card-header bg-success text-white"><h6 class="mb-0"><i class="bi bi-server me-2"></i>服务器环境</h6></div><div class="card-body">';
+                html += '<table class="table table-sm table-borderless mb-0">';
+                html += '<tr><td class="text-muted" style="width:120px;">操作系统</td><td>' + info.server_os + '</td></tr>';
+                html += '<tr><td class="text-muted">PHP版本</td><td><span class="badge bg-info">' + info.php_version + '</span></td></tr>';
+                html += '<tr><td class="text-muted">ThinkPHP</td><td><span class="badge bg-warning">' + info.thinkphp_version + '</span></td></tr>';
+                html += '<tr><td class="text-muted">MySQL版本</td><td>' + info.mysql_version + '</td></tr>';
+                html += '<tr><td class="text-muted">服务器软件</td><td>' + info.server_software + '</td></tr>';
+                html += '</table></div></div></div>';
+                
+                html += '<div class="col-md-6"><div class="card mb-3"><div class="card-header bg-info text-white"><h6 class="mb-0"><i class="bi bi-gear me-2"></i>PHP配置</h6></div><div class="card-body">';
+                html += '<table class="table table-sm table-borderless mb-0">';
+                html += '<tr><td class="text-muted" style="width:120px;">上传限制</td><td>' + info.upload_max_filesize + '</td></tr>';
+                html += '<tr><td class="text-muted">POST限制</td><td>' + info.post_max_size + '</td></tr>';
+                html += '<tr><td class="text-muted">内存限制</td><td>' + info.memory_limit + '</td></tr>';
+                html += '<tr><td class="text-muted">执行时间</td><td>' + info.max_execution_time + '秒</td></tr>';
+                html += '</table></div></div></div>';
+                
+                html += '<div class="col-md-6"><div class="card mb-3"><div class="card-header bg-warning"><h6 class="mb-0"><i class="bi bi-lock me-2"></i>加密配置</h6></div><div class="card-body">';
+                html += '<table class="table table-sm table-borderless mb-0">';
+                html += '<tr><td class="text-muted" style="width:120px;">加密类型</td><td>' + (info.encryption_key_type || 'AES-256-CBC') + '</td></tr>';
+                html += '<tr><td class="text-muted">密钥创建时间</td><td>' + (info.encryption_key_created || '-') + '</td></tr>';
+                html += '</table></div></div></div>';
+                
+                if (info.oss_configs && info.oss_configs.length > 0) {
+                    html += '<div class="col-md-6"><div class="card mb-3"><div class="card-header bg-secondary text-white"><h6 class="mb-0"><i class="bi bi-cloud me-2"></i>OSS配置</h6></div><div class="card-body">';
+                    html += '<table class="table table-sm table-borderless mb-0">';
+                    info.oss_configs.forEach(function(oss) {
+                        html += '<tr><td class="text-muted" style="width:120px;">' + oss.provider + '</td><td>' + oss.bucket + (oss.is_default ? ' <span class="badge bg-primary">默认</span>' : '') + '</td></tr>';
+                    });
+                    html += '</table></div></div></div>';
+                }
+                
+                if (info.statistics) {
+                    html += '<div class="col-md-6"><div class="card mb-3"><div class="card-header bg-danger text-white"><h6 class="mb-0"><i class="bi bi-bar-chart me-2"></i>数据统计</h6></div><div class="card-body">';
+                    html += '<div class="row text-center">';
+                    html += '<div class="col-4 mb-2"><div class="border rounded p-2"><div class="fs-4 text-primary">' + info.statistics.users + '</div><small class="text-muted">用户数</small></div></div>';
+                    html += '<div class="col-4 mb-2"><div class="border rounded p-2"><div class="fs-4 text-success">' + info.statistics.friends + '</div><small class="text-muted">好友关系</small></div></div>';
+                    html += '<div class="col-4 mb-2"><div class="border rounded p-2"><div class="fs-4 text-warning">' + info.statistics.messages + '</div><small class="text-muted">消息数</small></div></div>';
+                    html += '<div class="col-4 mb-2"><div class="border rounded p-2"><div class="fs-4 text-danger">' + info.statistics.unread_messages + '</div><small class="text-muted">未读消息</small></div></div>';
+                    html += '<div class="col-4 mb-2"><div class="border rounded p-2"><div class="fs-4 text-info">' + info.statistics.assets + '</div><small class="text-muted">资产记录</small></div></div>';
+                    html += '<div class="col-4 mb-2"><div class="border rounded p-2"><div class="fs-4 text-secondary">' + info.statistics.transfers + '</div><small class="text-muted">划转记录</small></div></div>';
+                    html += '</div></div></div></div>';
+                }
+                
+                html += '<div class="col-md-6"><div class="card mb-3"><div class="card-header bg-dark text-white"><h6 class="mb-0"><i class="bi bi-hdd me-2"></i>存储空间</h6></div><div class="card-body">';
+                html += '<table class="table table-sm table-borderless mb-0">';
+                html += '<tr><td class="text-muted" style="width:120px;">数据库大小</td><td>' + (info.database_size || '-') + '</td></tr>';
+                html += '<tr><td class="text-muted">上传目录</td><td>' + (info.upload_dir_size || '-') + '</td></tr>';
+                html += '</table></div></div></div>';
+                
+                html += '<div class="col-md-12"><div class="card mb-3"><div class="card-header"><h6 class="mb-0"><i class="bi bi-link-45deg me-2"></i>API接口</h6></div><div class="card-body" style="max-height:300px;overflow-y:auto;">';
+                html += '<table class="table table-sm table-hover mb-0"><thead><tr><th style="width:150px;">功能</th><th>接口地址</th></tr></thead><tbody>';
+                for (const [name, url] of Object.entries(info.api_endpoints)) {
+                    html += '<tr><td>' + name + '</td><td><code class="text-primary">' + url + '</code></td></tr>';
+                }
+                html += '</tbody></table></div></div></div>';
+                
+                html += '<div class="col-md-6"><div class="card mb-3"><div class="card-header"><h6 class="mb-0"><i class="bi bi-table me-2"></i>数据表 (' + info.database_tables.length + '个)</h6></div><div class="card-body" style="max-height:200px;overflow-y:auto;">';
+                html += '<div class="d-flex flex-wrap gap-1">';
+                info.database_tables.forEach(function(table) {
+                    html += '<span class="badge bg-secondary">' + table + '</span>';
+                });
+                html += '</div></div></div></div>';
+                
+                html += '<div class="col-md-6"><div class="card mb-3"><div class="card-header"><h6 class="mb-0"><i class="bi bi-folder me-2"></i>目录路径</h6></div><div class="card-body">';
+                html += '<table class="table table-sm table-borderless mb-0">';
+                for (const [name, path] of Object.entries(info.directories)) {
+                    html += '<tr><td class="text-muted" style="width:100px;">' + name + '</td><td><code class="small">' + path + '</code></td></tr>';
+                }
+                html += '</table></div></div></div>';
+                
+                if (info.app_versions && info.app_versions.length > 0) {
+                    html += '<div class="col-md-6"><div class="card mb-3"><div class="card-header bg-purple text-white"><h6 class="mb-0"><i class="bi bi-phone me-2"></i>APP版本信息</h6></div><div class="card-body">';
+                    if (info.app_latest) {
+                        html += '<div class="mb-3 pb-2 border-bottom">';
+                        html += '<strong class="text-success">最新版本</strong>: v' + info.app_latest.version;
+                        html += '<br><small class="text-muted">版本代码: ' + info.app_latest.version_code + ' | ' + (info.app_latest.platform === 'android' ? 'Android' : (info.app_latest.platform === 'ios' ? 'iOS' : 'Android / iOS')) + '</small>';
+                        html += '<br><small class="text-muted">发布时间: ' + info.app_latest.created_at + '</small>';
+                        html += '</div>';
+                    }
+                    html += '<div class="mb-2"><strong>历史版本 (' + info.app_versions.length + '个)</strong>:</div>';
+                    html += '<div style="max-height:150px;overflow-y:auto;">';
+                    info.app_versions.forEach(function(app) {
+                        html += '<div class="d-flex justify-content-between align-items-center py-1 border-bottom small">';
+                        html += '<span>v' + app.version + ' <span class="text-muted">(#' + app.version_code + ')</span></span>';
+                        html += '<span class="badge ' + (app.status ? 'bg-success' : 'bg-secondary') + '">' + (app.status ? '启用' : '禁用') + '</span>';
+                        html += '</div>';
+                    });
+                    html += '</div></div></div></div>';
+                }
+                
+                if (info.js_api_info) {
+                    html += '<div class="col-md-6"><div class="card mb-3"><div class="card-header"><h6 class="mb-0"><i class="bi bi-code-square me-2"></i>JS调用接口</h6></div><div class="card-body">';
+                    html += '<table class="table table-sm table-hover mb-0"><thead><tr><th style="width:150px;">功能</th><th>接口地址</th></tr></thead><tbody>';
+                    for (const [name, url] of Object.entries(info.js_api_info)) {
+                        html += '<tr><td>' + name + '</td><td><code class="text-primary">' + url + '</code></td></tr>';
+                    }
+                    html += '</tbody></table></div></div></div>';
+                }
+                
+                html += '</div>';
+                
+                html += '<div class="text-end mt-3"><button class="btn btn-outline-primary btn-sm" onclick="loadSystemInfo()"><i class="bi bi-arrow-clockwise me-1"></i>刷新数据</button></div>';
+                
+                document.getElementById('systemInfoContent').innerHTML = html;
+            } else if (data.code === 401) {
+                document.getElementById('systemInfoContent').innerHTML = '<div class="alert alert-warning">需要重新登录，正在跳转...</div>';
+                setTimeout(function() { window.location.href = '/login'; }, 1500);
+            } else if (data.code === 403) {
+                document.getElementById('systemInfoContent').innerHTML = '<div class="alert alert-warning">需要验证管理后台密码，正在跳转...</div>';
+                setTimeout(function() { window.location.href = '/admin-access'; }, 1500);
+            } else {
+                document.getElementById('systemInfoContent').innerHTML = '<div class="alert alert-danger">加载失败: ' + (data.message || data.msg || '未知错误') + '</div>';
+            }
+        })
+        .catch(function(error) {
+            console.error('Load system info error:', error);
+            document.getElementById('systemInfoContent').innerHTML = '<div class="alert alert-danger">加载失败: ' + error.message + '</div>';
+        });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadOssConfig('aliyun');
+
+    document.querySelector('a[data-bs-toggle="tab"][href="#systemInfo"]').addEventListener('shown.bs.tab', function() {
+        loadSystemInfo();
+    });
+});
+
+function uploadDonateImage(type) {
+    var fileInput = document.getElementById(type + 'QrFile');
+    var file = fileInput.files[0];
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+        alert('图片大小不能超过5MB');
+        return;
+    }
+
+    var formData = new FormData();
+    formData.append('file', file);
+
+    var btnText = '上传中...';
+    fileInput.disabled = true;
+    fileInput.previousElementSibling ? null : null;
+
+    fetch('/admin/files/uploadDonateImage', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        fileInput.disabled = false;
+        if (data.code === 200 && data.data && data.data.url) {
+            document.getElementById('donate_' + type + '_qr').value = data.data.url;
+            var preview = document.getElementById(type + 'QrPreview');
+            preview.src = data.data.url;
+            preview.classList.remove('d-none');
+            alert('上传成功！');
+        } else {
+            alert('上传失败：' + (data.message || '未知错误'));
+        }
+    })
+    .catch(() => {
+        fileInput.disabled = false;
+        alert('网络错误，请稍后重试');
+    });
+}
+</script>
+{/block}

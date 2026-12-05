@@ -1,0 +1,739 @@
+{extend name="public/layout" /}
+{block name="content"}
+<div class="row">
+    <div class="col-md-4">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-person"></i> 好友信息</h5>
+            </div>
+            <div class="card-body text-center">
+                <div class="user-avatar mx-auto mb-3" style="width:100px;height:100px;font-size:40px;">
+                    {if condition="!empty($friend['avatar'])"}
+                    <img src="{$friend.avatar}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
+                    {else}
+                    {$friend.real_name|mb_substr=0,1,'utf-8'}
+                    {/if}
+                </div>
+                <h5 class="mb-1">{$friend.real_name|default=$friend['username']}</h5>
+                <p class="text-muted mb-2">ID: {$friend.id}</p>
+                {if condition="!empty($friend['signature'])"}
+                <p class="text-secondary small mb-3 px-3 py-2 bg-light rounded">
+                    <i class="bi bi-quote me-1"></i>{$friend.signature}
+                </p>
+                {/if}
+                
+                <table class="table table-borderless text-start">
+                    <tr>
+                        <td class="text-muted" style="width:80px;">用户名</td>
+                        <td>{$friend.username}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">手机</td>
+                        <td>{$friend.phone|default='-'}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">邮箱</td>
+                        <td>{$friend.email|default='-'}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">注册时间</td>
+                        <td>{$friend.created_at|substr=0,10}</td>
+                    </tr>
+                </table>
+                
+                <div class="mt-3">
+                    <a href="/friends" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left"></i> 返回好友列表
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-chat-dots"></i> 聊天窗口</h5>
+                <span class="badge bg-primary" id="friendName">{$friend.real_name|default=$friend['username']}</span>
+            </div>
+            <div class="card-body p-0" style="position: relative;">
+                <div id="unreadTopTip" class="position-absolute top-0 start-50 translate-middle-x" style="z-index: 10; display: none; margin-top: 5px;">
+                    <span class="badge bg-danger" style="cursor: pointer;" onclick="scrollToFirstUnread()">
+                        <i class="bi bi-arrow-up"></i> 上方有 <span id="unreadTopCount">0</span> 条未读消息
+                    </span>
+                </div>
+                <div id="chatMessages" class="chat-container" style="height:400px;overflow-y:auto;padding:15px;background:#f8f9fa;">
+                    <div class="text-center text-muted py-5">
+                        <i class="bi bi-chat-dots fs-1"></i>
+                        <p class="mt-2">加载中...</p>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer">
+                <div class="mb-2">
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-secondary" id="emojiBtn" title="表情">
+                            <i class="bi bi-emoji-smile"></i>
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" onclick="document.getElementById('imageInput').click()" title="发送图片">
+                            <i class="bi bi-image"></i>
+                        </button>
+                    </div>
+                    <input type="file" id="imageInput" accept="image/*" multiple style="display:none" onchange="previewImages(this)">
+                    
+                    <div id="imagePreview" class="image-preview" style="display:none;">
+                        <div class="preview-container" id="previewContainer"></div>
+                        <div class="preview-actions">
+                            <button type="button" class="btn btn-sm btn-primary" onclick="sendImages()">发送</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="clearImagePreview()">取消</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="emojiPicker" class="emoji-picker" style="display:none;">
+                    <div class="emoji-grid">
+                        <span class="emoji-item" onclick="insertEmoji('😀')">😀</span>
+                        <span class="emoji-item" onclick="insertEmoji('😁')">😁</span>
+                        <span class="emoji-item" onclick="insertEmoji('😂')">😂</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤣')">🤣</span>
+                        <span class="emoji-item" onclick="insertEmoji('😃')">😃</span>
+                        <span class="emoji-item" onclick="insertEmoji('😄')">😄</span>
+                        <span class="emoji-item" onclick="insertEmoji('😅')">😅</span>
+                        <span class="emoji-item" onclick="insertEmoji('😆')">😆</span>
+                        <span class="emoji-item" onclick="insertEmoji('😉')">😉</span>
+                        <span class="emoji-item" onclick="insertEmoji('😊')">😊</span>
+                        <span class="emoji-item" onclick="insertEmoji('😋')">😋</span>
+                        <span class="emoji-item" onclick="insertEmoji('😎')">😎</span>
+                        <span class="emoji-item" onclick="insertEmoji('😍')">😍</span>
+                        <span class="emoji-item" onclick="insertEmoji('😘')">😘</span>
+                        <span class="emoji-item" onclick="insertEmoji('🥰')">🥰</span>
+                        <span class="emoji-item" onclick="insertEmoji('😗')">😗</span>
+                        <span class="emoji-item" onclick="insertEmoji('😙')">😙</span>
+                        <span class="emoji-item" onclick="insertEmoji('😚')">😚</span>
+                        <span class="emoji-item" onclick="insertEmoji('🙂')">🙂</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤗')">🤗</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤩')">🤩</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤔')">🤔</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤨')">🤨</span>
+                        <span class="emoji-item" onclick="insertEmoji('😐')">😐</span>
+                        <span class="emoji-item" onclick="insertEmoji('😑')">😑</span>
+                        <span class="emoji-item" onclick="insertEmoji('😶')">😶</span>
+                        <span class="emoji-item" onclick="insertEmoji('🙄')">🙄</span>
+                        <span class="emoji-item" onclick="insertEmoji('😏')">😏</span>
+                        <span class="emoji-item" onclick="insertEmoji('😣')">😣</span>
+                        <span class="emoji-item" onclick="insertEmoji('😥')">😥</span>
+                        <span class="emoji-item" onclick="insertEmoji('😮')">😮</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤐')">🤐</span>
+                        <span class="emoji-item" onclick="insertEmoji('😯')">😯</span>
+                        <span class="emoji-item" onclick="insertEmoji('😪')">😪</span>
+                        <span class="emoji-item" onclick="insertEmoji('😫')">😫</span>
+                        <span class="emoji-item" onclick="insertEmoji('😴')">😴</span>
+                        <span class="emoji-item" onclick="insertEmoji('😌')">😌</span>
+                        <span class="emoji-item" onclick="insertEmoji('😛')">😛</span>
+                        <span class="emoji-item" onclick="insertEmoji('😜')">😜</span>
+                        <span class="emoji-item" onclick="insertEmoji('😝')">😝</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤤')">🤤</span>
+                        <span class="emoji-item" onclick="insertEmoji('😒')">😒</span>
+                        <span class="emoji-item" onclick="insertEmoji('😓')">😓</span>
+                        <span class="emoji-item" onclick="insertEmoji('😔')">😔</span>
+                        <span class="emoji-item" onclick="insertEmoji('😕')">😕</span>
+                        <span class="emoji-item" onclick="insertEmoji('🙃')">🙃</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤑')">🤑</span>
+                        <span class="emoji-item" onclick="insertEmoji('😲')">😲</span>
+                        <span class="emoji-item" onclick="insertEmoji('🙁')">🙁</span>
+                        <span class="emoji-item" onclick="insertEmoji('😖')">😖</span>
+                        <span class="emoji-item" onclick="insertEmoji('😞')">😞</span>
+                        <span class="emoji-item" onclick="insertEmoji('😟')">😟</span>
+                        <span class="emoji-item" onclick="insertEmoji('😤')">😤</span>
+                        <span class="emoji-item" onclick="insertEmoji('😢')">😢</span>
+                        <span class="emoji-item" onclick="insertEmoji('😭')">😭</span>
+                        <span class="emoji-item" onclick="insertEmoji('😦')">😦</span>
+                        <span class="emoji-item" onclick="insertEmoji('😧')">😧</span>
+                        <span class="emoji-item" onclick="insertEmoji('😨')">😨</span>
+                        <span class="emoji-item" onclick="insertEmoji('😩')">😩</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤯')">🤯</span>
+                        <span class="emoji-item" onclick="insertEmoji('😬')">😬</span>
+                        <span class="emoji-item" onclick="insertEmoji('😰')">😰</span>
+                        <span class="emoji-item" onclick="insertEmoji('😱')">😱</span>
+                        <span class="emoji-item" onclick="insertEmoji('🥵')">🥵</span>
+                        <span class="emoji-item" onclick="insertEmoji('🥶')">🥶</span>
+                        <span class="emoji-item" onclick="insertEmoji('😳')">😳</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤪')">🤪</span>
+                        <span class="emoji-item" onclick="insertEmoji('😵')">😵</span>
+                        <span class="emoji-item" onclick="insertEmoji('🥴')">🥴</span>
+                        <span class="emoji-item" onclick="insertEmoji('😠')">😠</span>
+                        <span class="emoji-item" onclick="insertEmoji('😡')">😡</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤬')">🤬</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤢')">🤢</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤮')">🤮</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤧')">🤧</span>
+                        <span class="emoji-item" onclick="insertEmoji('😷')">😷</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤒')">🤒</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤕')">🤕</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤠')">🤠</span>
+                        <span class="emoji-item" onclick="insertEmoji('🥳')">🥳</span>
+                        <span class="emoji-item" onclick="insertEmoji('🥺')">🥺</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤥')">🤥</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤭')">🤭</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤫')">🤫</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤲')">🤲</span>
+                        <span class="emoji-item" onclick="insertEmoji('🙏')">🙏</span>
+                        <span class="emoji-item" onclick="insertEmoji('💪')">💪</span>
+                        <span class="emoji-item" onclick="insertEmoji('👍')">👍</span>
+                        <span class="emoji-item" onclick="insertEmoji('👎')">👎</span>
+                        <span class="emoji-item" onclick="insertEmoji('👏')">👏</span>
+                        <span class="emoji-item" onclick="insertEmoji('🙌')">🙌</span>
+                        <span class="emoji-item" onclick="insertEmoji('👐')">👐</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤝')">🤝</span>
+                        <span class="emoji-item" onclick="insertEmoji('👊')">👊</span>
+                        <span class="emoji-item" onclick="insertEmoji('✊')">✊</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤛')">🤛</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤜')">🤜</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤞')">🤞</span>
+                        <span class="emoji-item" onclick="insertEmoji('✌️')">✌️</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤟')">🤟</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤘')">🤘</span>
+                        <span class="emoji-item" onclick="insertEmoji('👌')">👌</span>
+                        <span class="emoji-item" onclick="insertEmoji('👈')">👈</span>
+                        <span class="emoji-item" onclick="insertEmoji('👉')">👉</span>
+                        <span class="emoji-item" onclick="insertEmoji('👆')">👆</span>
+                        <span class="emoji-item" onclick="insertEmoji('👇')">👇</span>
+                        <span class="emoji-item" onclick="insertEmoji('☝️')">☝️</span>
+                        <span class="emoji-item" onclick="insertEmoji('✋')">✋</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤚')">🤚</span>
+                        <span class="emoji-item" onclick="insertEmoji('🖐️')">🖐️</span>
+                        <span class="emoji-item" onclick="insertEmoji('🖖')">🖖</span>
+                        <span class="emoji-item" onclick="insertEmoji('👋')">👋</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤙')">🤙</span>
+                        <span class="emoji-item" onclick="insertEmoji('💪')">💪</span>
+                        <span class="emoji-item" onclick="insertEmoji('❤️')">❤️</span>
+                        <span class="emoji-item" onclick="insertEmoji('🧡')">🧡</span>
+                        <span class="emoji-item" onclick="insertEmoji('💛')">💛</span>
+                        <span class="emoji-item" onclick="insertEmoji('💚')">💚</span>
+                        <span class="emoji-item" onclick="insertEmoji('💙')">💙</span>
+                        <span class="emoji-item" onclick="insertEmoji('💜')">💜</span>
+                        <span class="emoji-item" onclick="insertEmoji('🖤')">🖤</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤍')">🤍</span>
+                        <span class="emoji-item" onclick="insertEmoji('🤎')">🤎</span>
+                        <span class="emoji-item" onclick="insertEmoji('💔')">💔</span>
+                        <span class="emoji-item" onclick="insertEmoji('❣️')">❣️</span>
+                        <span class="emoji-item" onclick="insertEmoji('💕')">💕</span>
+                        <span class="emoji-item" onclick="insertEmoji('💞')">💞</span>
+                        <span class="emoji-item" onclick="insertEmoji('💓')">💓</span>
+                        <span class="emoji-item" onclick="insertEmoji('💗')">💗</span>
+                        <span class="emoji-item" onclick="insertEmoji('💖')">💖</span>
+                        <span class="emoji-item" onclick="insertEmoji('💘')">💘</span>
+                        <span class="emoji-item" onclick="insertEmoji('💝')">💝</span>
+                        <span class="emoji-item" onclick="insertEmoji('💟')">💟</span>
+                        <span class="emoji-item" onclick="insertEmoji('☮️')">☮️</span>
+                        <span class="emoji-item" onclick="insertEmoji('✝️')">✝️</span>
+                        <span class="emoji-item" onclick="insertEmoji('☪️')">☪️</span>
+                        <span class="emoji-item" onclick="insertEmoji('🕉️')">🕉️</span>
+                        <span class="emoji-item" onclick="insertEmoji('☸️')">☸️</span>
+                        <span class="emoji-item" onclick="insertEmoji('✡️')">✡️</span>
+                        <span class="emoji-item" onclick="insertEmoji('🔯')">🔯</span>
+                        <span class="emoji-item" onclick="insertEmoji('🕎')">🕎</span>
+                        <span class="emoji-item" onclick="insertEmoji('☯️')">☯️</span>
+                        <span class="emoji-item" onclick="insertEmoji('☦️')">☦️</span>
+                        <span class="emoji-item" onclick="insertEmoji('🛐')">🛐</span>
+                        <span class="emoji-item" onclick="insertEmoji('⛎')">⛎</span>
+                        <span class="emoji-item" onclick="insertEmoji('♈')">♈</span>
+                        <span class="emoji-item" onclick="insertEmoji('♉')">♉</span>
+                        <span class="emoji-item" onclick="insertEmoji('♊')">♊</span>
+                        <span class="emoji-item" onclick="insertEmoji('♋')">♋</span>
+                        <span class="emoji-item" onclick="insertEmoji('♌')">♌</span>
+                        <span class="emoji-item" onclick="insertEmoji('♍')">♍</span>
+                        <span class="emoji-item" onclick="insertEmoji('♎')">♎</span>
+                        <span class="emoji-item" onclick="insertEmoji('♏')">♏</span>
+                        <span class="emoji-item" onclick="insertEmoji('♐')">♐</span>
+                        <span class="emoji-item" onclick="insertEmoji('♑')">♑</span>
+                        <span class="emoji-item" onclick="insertEmoji('♒')">♒</span>
+                        <span class="emoji-item" onclick="insertEmoji('♓')">♓</span>
+                    </div>
+                </div>
+                
+                <form id="messageForm" onsubmit="return sendMessage(event)">
+                    <div class="input-group">
+                        <textarea class="form-control" id="messageInput" placeholder="输入消息... (Enter发送, Shift+Enter换行)" autocomplete="off" rows="3" style="resize:vertical;"></textarea>
+                        <button type="submit" class="btn btn-primary" style="min-width:80px;">
+                            <i class="bi bi-send"></i> 发送
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.emoji-picker {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    background: white;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    padding: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    z-index: 1000;
+    max-width: 320px;
+    max-height: 200px;
+    overflow-y: auto;
+}
+.emoji-grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 5px;
+}
+.emoji-item {
+    font-size: 20px;
+    cursor: pointer;
+    padding: 5px;
+    border-radius: 4px;
+    text-align: center;
+}
+.emoji-item:hover {
+    background: #f0f0f0;
+}
+.chat-container {
+    display: flex;
+    flex-direction: column;
+}
+.chat-message {
+    max-width: 70%;
+    margin-bottom: 10px;
+    clear: both;
+}
+.chat-message.sent {
+    align-self: flex-end;
+    text-align: right;
+}
+.chat-message.received {
+    align-self: flex-start;
+    text-align: left;
+}
+.chat-message .message-content {
+    display: inline-block;
+    padding: 8px 12px;
+    border-radius: 12px;
+    word-break: break-word;
+}
+.chat-message.sent .message-content {
+    background: #0d6efd;
+    color: white;
+}
+.chat-message.received .message-content {
+    background: white;
+    color: #333;
+}
+.chat-message .message-time {
+    font-size: 11px;
+    color: #999;
+    margin-top: 2px;
+}
+.chat-message img {
+    max-width: 200px;
+    max-height: 200px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+.card-footer {
+    position: relative;
+}
+.image-preview {
+    margin-top: 10px;
+    padding: 10px;
+    background: #f8f9fa;
+    border-radius: 8px;
+}
+.preview-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.preview-item {
+    position: relative;
+    width: 80px;
+    height: 80px;
+}
+.preview-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 4px;
+}
+.preview-item .remove-btn {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    width: 20px;
+    height: 20px;
+    background: #dc3545;
+    color: white;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 12px;
+    line-height: 1;
+}
+.preview-actions {
+    text-align: right;
+}
+.image-modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.8);
+    z-index: 9999;
+    justify-content: center;
+    align-items: center;
+}
+.image-modal img {
+    max-width: 90%;
+    max-height: 90%;
+    object-fit: contain;
+}
+</style>
+{/block}
+
+{block name="script"}
+<script>
+const friendId = {$friend.id};
+const currentUserId = {$currentUser.id};
+let lastMessageId = 0;
+let isFirstLoad = true;
+let firstUnreadMessageId = null;
+let unreadTopCount = 0;
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadMessages();
+    
+    // 监听滚动事件，更新未读提示
+    document.getElementById('chatMessages').addEventListener('scroll', updateUnreadTip);
+    
+    setInterval(function() {
+        loadMessages(lastMessageId);
+    }, 3000);
+    
+    document.getElementById('emojiBtn').addEventListener('click', function(e) {
+        e.stopPropagation();
+        const picker = document.getElementById('emojiPicker');
+        picker.style.display = picker.style.display === 'none' ? 'block' : 'none';
+    });
+    
+    document.addEventListener('click', function(e) {
+        if (!e.target.closest('#emojiPicker') && !e.target.closest('#emojiBtn')) {
+            document.getElementById('emojiPicker').style.display = 'none';
+        }
+    });
+    
+    const messageInput = document.getElementById('messageInput');
+    messageInput.focus();
+    
+    messageInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            sendMessage(e);
+        }
+    });
+});
+
+function loadMessages(fromId = 0) {
+    let url = '/friends/getMessages?friend_id=' + friendId;
+    if (fromId > 0) {
+        url += '&last_id=' + fromId;
+    }
+    
+    fetch(url)
+        .then(response => response.json())
+        .then(data => {
+            if (data.code === 200) {
+                const messages = data.data.messages;
+                if (messages && messages.length > 0) {
+                    if (fromId === 0) {
+                        document.getElementById('chatMessages').innerHTML = '';
+                        firstUnreadMessageId = null;
+                    }
+                    
+                    messages.forEach(msg => {
+                        // 记录第一条未读消息（来自好友且未读）
+                        if (isFirstLoad && msg.from_user_id != currentUserId && msg.is_read == 0 && !firstUnreadMessageId) {
+                            firstUnreadMessageId = msg.id;
+                        }
+                        appendMessage(msg);
+                        lastMessageId = Math.max(lastMessageId, msg.id);
+                    });
+                    
+                    // 使用setTimeout确保DOM渲染完成后再滚动
+                    setTimeout(function() {
+                        scrollToBottom();
+                        if (isFirstLoad) {
+                            isFirstLoad = false;
+                            // 检查是否有未读消息在上方
+                            updateUnreadTip();
+                        }
+                    }, 50);
+                } else if (fromId === 0) {
+                    document.getElementById('chatMessages').innerHTML = '<div class="text-center text-muted py-5"><i class="bi bi-chat-dots fs-1"></i><p class="mt-2">暂无消息，开始聊天吧</p></div>';
+                }
+            }
+        })
+        .catch(error => console.error('Error:', error));
+}
+
+function appendMessage(msg) {
+    const container = document.getElementById('chatMessages');
+    const isSent = msg.from_user_id == currentUserId;
+    
+    const div = document.createElement('div');
+    div.className = 'chat-message ' + (isSent ? 'sent' : 'received');
+    div.setAttribute('data-message-id', msg.id);
+    
+    let content = '';
+    if (msg.message_type === 'image') {
+        content = '<img src="' + msg.content + '" onclick="showImageModal(this.src)">';
+    } else {
+        content = escapeHtml(msg.content).replace(/\n/g, '<br>');
+    }
+    
+    div.innerHTML = '<div class="message-content">' + content + '</div><div class="message-time">' + formatTime(msg.created_at) + '</div>';
+    container.appendChild(div);
+}
+
+function sendMessage(e) {
+    e.preventDefault();
+    const input = document.getElementById('messageInput');
+    const content = input.value.trim();
+    
+    if (!content) return false;
+    
+    fetch('/friends/sendMessage', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: 'friend_id=' + friendId + '&content=' + encodeURIComponent(content) + '&message_type=text'
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.code === 200) {
+            appendMessage(data.data.message);
+            lastMessageId = data.data.message.id;
+            scrollToBottom();
+        } else {
+            alert(data.message);
+        }
+    })
+    .catch(error => console.error('Error:', error));
+    
+    input.value = '';
+    return false;
+}
+
+let selectedFiles = [];
+
+function previewImages(input) {
+    if (!input.files || input.files.length === 0) return;
+    
+    const maxImages = 9;
+    const files = Array.from(input.files).slice(0, maxImages - selectedFiles.length);
+    
+    if (files.length === 0) {
+        alert('最多只能发送9张图片');
+        return;
+    }
+    
+    files.forEach(file => {
+        selectedFiles.push(file);
+    });
+    
+    updatePreview();
+    input.value = '';
+}
+
+function updatePreview() {
+    const container = document.getElementById('previewContainer');
+    const previewDiv = document.getElementById('imagePreview');
+    
+    container.innerHTML = '';
+    
+    if (selectedFiles.length === 0) {
+        previewDiv.style.display = 'none';
+        return;
+    }
+    
+    previewDiv.style.display = 'block';
+    
+    selectedFiles.forEach((file, index) => {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const div = document.createElement('div');
+            div.className = 'preview-item';
+            div.innerHTML = `
+                <img src="${e.target.result}" alt="预览">
+                <button type="button" class="remove-btn" onclick="removeImage(${index})">×</button>
+            `;
+            container.appendChild(div);
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+function removeImage(index) {
+    selectedFiles.splice(index, 1);
+    updatePreview();
+}
+
+function clearImagePreview() {
+    selectedFiles = [];
+    document.getElementById('imagePreview').style.display = 'none';
+    document.getElementById('previewContainer').innerHTML = '';
+}
+
+function sendImages() {
+    if (selectedFiles.length === 0) return;
+    
+    const formData = new FormData();
+    formData.append('friend_id', friendId);
+    
+    selectedFiles.forEach((file, index) => {
+        formData.append('images[]', file);
+    });
+    
+    fetch('/friends/uploadImage', {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.code === 200) {
+            data.data.messages.forEach(msg => {
+                appendMessage(msg);
+                lastMessageId = Math.max(lastMessageId, msg.id);
+            });
+            scrollToBottom();
+            clearImagePreview();
+        } else {
+            alert(data.message);
+        }
+    })
+    .catch(error => console.error('Error:', error));
+}
+
+function showImageModal(src) {
+    let modal = document.getElementById('imageModal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'imageModal';
+        modal.className = 'image-modal';
+        modal.onclick = function() { modal.style.display = 'none'; };
+        modal.innerHTML = '<img src="" alt="图片预览">';
+        document.body.appendChild(modal);
+    }
+    modal.querySelector('img').src = src;
+    modal.style.display = 'flex';
+}
+
+function insertEmoji(emoji) {
+    const input = document.getElementById('messageInput');
+    input.value += emoji;
+    input.focus();
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+function formatTime(timeStr) {
+    const date = new Date(timeStr);
+    const now = new Date();
+    const isToday = date.toDateString() === now.toDateString();
+    
+    if (isToday) {
+        return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+    } else {
+        return date.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' }) + ' ' + 
+               date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+    }
+}
+
+function scrollToBottom() {
+    const container = document.getElementById('chatMessages');
+    // 使用requestAnimationFrame确保在下一帧渲染后滚动
+    requestAnimationFrame(function() {
+        container.scrollTop = container.scrollHeight;
+        // 再次确认滚动到底部（处理图片加载等情况）
+        setTimeout(function() {
+            container.scrollTop = container.scrollHeight;
+        }, 100);
+    });
+}
+
+function updateUnreadTip() {
+    const container = document.getElementById('chatMessages');
+    const tip = document.getElementById('unreadTopTip');
+    const countSpan = document.getElementById('unreadTopCount');
+    
+    if (!firstUnreadMessageId) {
+        tip.style.display = 'none';
+        return;
+    }
+    
+    // 找到第一条未读消息元素
+    const firstUnreadEl = document.querySelector('[data-message-id="' + firstUnreadMessageId + '"]');
+    if (!firstUnreadEl) {
+        tip.style.display = 'none';
+        return;
+    }
+    
+    // 检查第一条未读消息是否在可视区域上方
+    const containerRect = container.getBoundingClientRect();
+    const messageRect = firstUnreadEl.getBoundingClientRect();
+    
+    if (messageRect.top < containerRect.top) {
+        // 未读消息在可视区域上方，显示提示
+        // 计算上方有多少条未读消息
+        let count = 0;
+        const allMessages = container.querySelectorAll('.chat-message');
+        let foundFirstUnread = false;
+        
+        allMessages.forEach(msg => {
+            const msgId = parseInt(msg.getAttribute('data-message-id'));
+            if (msgId === firstUnreadMessageId) {
+                foundFirstUnread = true;
+            }
+            if (foundFirstUnread && msg.classList.contains('received')) {
+                const msgRect = msg.getBoundingClientRect();
+                if (msgRect.top < containerRect.top) {
+                    count++;
+                }
+            }
+        });
+        
+        if (count > 0) {
+            countSpan.textContent = count;
+            tip.style.display = 'block';
+        } else {
+            tip.style.display = 'none';
+        }
+    } else {
+        tip.style.display = 'none';
+    }
+}
+
+function scrollToFirstUnread() {
+    if (!firstUnreadMessageId) return;
+    
+    const firstUnreadEl = document.querySelector('[data-message-id="' + firstUnreadMessageId + '"]');
+    if (firstUnreadEl) {
+        firstUnreadEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+}
+</script>
+{/block}

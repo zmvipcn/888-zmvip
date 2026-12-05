@@ -1,0 +1,1225 @@
+{extend name="public/layout" /}
+{block name="content"}
+
+{if condition="$success"}
+<div class="alert alert-success alert-dismissible fade show" role="alert">
+    <i class="bi bi-check-circle me-2"></i>{$success}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{/if}
+
+{if condition="$error"}
+<div class="alert alert-danger alert-dismissible fade show" role="alert">
+    <i class="bi bi-exclamation-circle me-2"></i>{$error}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{/if}
+
+{if condition="!empty($pendingTransfers)"}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card border-warning">
+            <div class="card-header bg-warning text-dark">
+                <h5 class="mb-0"><i class="bi bi-hourglass-split"></i> 待处理记录</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>日期</th>
+                                <th>类型</th>
+                                <th>发起人</th>
+                                <th>对方</th>
+                                <th>产品名称</th>
+                                <th>产品类型</th>
+                                <th>金额</th>
+                                <th>状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {foreach name="pendingTransfers" item="trans"}
+                            <tr>
+                                <td>{$trans.transfer_date}</td>
+                                <td>
+                                    <span class="badge {$trans['transfer_type'] == 'in' ? 'bg-success' : 'bg-danger'}">
+                                        {$trans['transfer_type'] == 'in' ? '买入' : '赎回'}
+                                    </span>
+                                </td>
+                                <td>
+                                    {if condition="$trans['from_user_id'] == $currentUser['id']"}
+                                    <span class="text-primary">我</span>
+                                    {else}
+                                    {$trans.from_name|default='ID:'.$trans['from_user_id']}
+                                    {/if}
+                                </td>
+                                <td>
+                                    {if condition="$trans['to_user_id'] == $currentUser['id']"}
+                                    <span class="text-primary">我</span>
+                                    {else}
+                                    {$trans.to_name|default='ID:'.$trans['to_user_id']}
+                                    {/if}
+                                </td>
+                                <td>{$trans.product_id|default='-'}</td>
+                                <td><span class="badge bg-info">{$trans.product_type|default='-'}</span></td>
+                                <td class="fw-bold">¥{:formatMoney($trans['amount'])}</td>
+                                <td>
+                                    {if condition="$trans['confirmed'] == 0"}
+                                        {if condition="$trans['to_user_id'] == $currentUser['id'] && $trans['from_user_id'] != $currentUser['id']"}
+                                        <span class="badge bg-warning"><i class="bi bi-clock"></i> 待对方确认</span>
+                                        {else}
+                                        <span class="badge bg-info"><i class="bi bi-envelope"></i> 待我确认</span>
+                                        {/if}
+                                    {else}
+                                        {if condition="$trans['delete_requested'] == 1"}
+                                            {if condition="$trans['delete_requester_id'] == $currentUser['id']"}
+                                            <span class="badge bg-warning"><i class="bi bi-clock"></i> 待对方确认删除</span>
+                                            {else}
+                                            <span class="badge bg-danger"><i class="bi bi-trash"></i> 待我确认删除</span>
+                                            {/if}
+                                        {/if}
+                                    {/if}
+                                </td>
+                                <td>
+                                    {if condition="$trans['confirmed'] == 0"}
+                                        {if condition="$trans['to_user_id'] == $currentUser['id'] && $trans['from_user_id'] != $currentUser['id']"}
+                                        <small class="text-muted d-block mb-1">等待对方确认买入</small>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="showCancelModal({$trans.id}, 'transfer')" title="撤销">
+                                            <i class="bi bi-x-lg"></i> 撤销
+                                        </button>
+                                        {else}
+                                        <small class="text-muted d-block mb-1">用户 <span class="text-primary fw-bold">{$trans.to_name|default='ID:'.$trans['to_user_id']}</span> 向你申请{$trans['transfer_type'] == 'in' ? '买入':'赎回'} <span class="text-danger fw-bold">¥{:formatMoney($trans['amount'])}</span></small>
+                                        <button type="button" class="btn btn-sm btn-success me-1" onclick="showConfirmTransferModal({$trans.id})" title="确认">
+                                            <i class="bi bi-check-lg"></i> 确认
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-danger" onclick="showRejectTransferModal({$trans.id})" title="拒绝">
+                                            <i class="bi bi-x-lg"></i> 拒绝
+                                        </button>
+                                        {/if}
+                                    {else}
+                                        {if condition="$trans['delete_requested'] == 1"}
+                                            {if condition="$trans['delete_requester_id'] == $currentUser['id']"}
+                                            <small class="text-muted d-block mb-1">已申请删除，等待对方确认</small>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="showCancelModal({$trans.id}, 'delete')" title="撤销">
+                                                <i class="bi bi-x-lg"></i> 撤销
+                                            </button>
+                                            {else}
+                                            <small class="text-muted d-block mb-1">对方申请删除此记录，请确认</small>
+                                            <button type="button" class="btn btn-sm btn-outline-danger" onclick="showDeleteModal({$trans.id}, 'confirm')" title="确认删除">
+                                                <i class="bi bi-trash"></i> 确认删除
+                                            </button>
+                                            {/if}
+                                        {/if}
+                                    {/if}
+                                </td>
+                            </tr>
+                            {/foreach}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{/if}
+
+{if condition="!empty($pendingChangeRequests)"}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card border-info">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="bi bi-pencil-square"></i> 待确认的修改请求</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>投资人</th>
+                                <th>修改内容</th>
+                                <th>请求时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {foreach name="pendingChangeRequests" item="req"}
+                            <tr>
+                                <td>{$req.investor_name|default=$req['investor_username']}</td>
+                                <td>
+                                    {if condition="$req['old_start_date'] != $req['new_start_date']"}
+                                    <div><span class="text-muted">开始日期：</span>{$req.old_start_date} → <strong class="text-primary">{$req.new_start_date}</strong></div>
+                                    {/if}
+                                    {if condition="$req['old_notes'] != $req['new_notes']"}
+                                    <div><span class="text-muted">备注：</span>{$req.old_notes|default='无'} → <strong class="text-primary">{$req.new_notes|default='无'}</strong></div>
+                                    {/if}
+                                </td>
+                                <td>{$req.created_at}</td>
+                                <td>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="showCancelChangeRequestModal({$req.id})">
+                                        <i class="bi bi-x-lg"></i> 撤销
+                                    </button>
+                                </td>
+                            </tr>
+                            {/foreach}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{/if}
+
+<div class="row mb-4">
+    <div class="col-md-4 mb-3">
+        <div class="stat-card">
+            <div class="stat-label">累计转入</div>
+            <div class="stat-value text-up">¥{:formatMoney($stats['total_in'] ?? 0)}</div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-3">
+        <div class="stat-card">
+            <div class="stat-label">累计赎回</div>
+            <div class="stat-value text-down">¥{:formatMoney($stats['total_out'] ?? 0)}</div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-3">
+        <div class="stat-card">
+            <div class="stat-label">当前份额</div>
+            <div class="stat-value text-primary">{:formatMoney($latestShares['total_shares'] ?? 0, 2)} 份</div>
+        </div>
+    </div>
+</div>
+
+<!-- 投资记录 -->
+<div class="row">
+    <div class="col-lg-12 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-list-ul"></i> 投资记录</h5>
+            </div>
+            <div class="card-body">
+                {if condition="!empty($investorRecords)"}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>投资用户</th>
+                                <th>产品名称</th>
+                                <th>本金</th>
+                                <th>份额</th>
+                                <th>总资产</th>
+                                <th>盈亏</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {foreach name="investorRecords" item="record"}
+                            <tr style="cursor:pointer;" onclick="window.location.href='{:url('transfers/detail', ['id' => $record['investor_id'], 'product_id' => $record['product_id']])}'">
+                                <td>{$record.real_name|default=$record['username']} (ID:{$record.investor_id})</td>
+                                <td>{$record.product_id|default='-'}</td>
+                                <td>¥{:formatMoney($record['principal'])}</td>
+                                <td>{:formatMoney($record['shares'], 2)}</td>
+                                <td>¥{:formatMoney($record['total_asset'])}</td>
+                                <td class="{:$record['profit'] >= 0 ? 'text-danger' : 'text-success'}">
+                                    {:$record['profit'] >= 0 ? '+' : ''}¥{:formatMoney($record['profit'])}
+                                </td>
+                                <td>
+                                    <a href="{:url('transfers/detail', ['id' => $record['investor_id'], 'product_id' => $record['product_id']])}" class="btn btn-sm btn-outline-primary" onclick="event.stopPropagation();">
+                                        <i class="bi bi-eye"></i> 查看
+                                    </a>
+                                </td>
+                            </tr>
+                            {/foreach}
+                        </tbody>
+                    </table>
+                </div>
+                {else}
+                <div class="text-center text-muted py-4">
+                    <i class="bi bi-list-ul fs-1"></i>
+                    <p class="mt-2">暂无投资记录</p>
+                </div>
+                {/if}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 我的分红 -->
+<div class="row">
+    <div class="col-lg-12 mb-4">
+        <div class="card border-0 shadow" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);">
+            <div class="card-header border-0" style="background: transparent;">
+                <h5 class="mb-0 text-white"><i class="bi bi-gift"></i> 我的分红</h5>
+            </div>
+            <div class="card-body">
+                <div class="row text-white">
+                    <div class="col-md-4 mb-3">
+                        <div class="p-3 rounded" style="background: rgba(255,255,255,0.15);">
+                            <div class="small opacity-75">总资产</div>
+                            <div class="h3 mb-0">¥{:formatMoney($myDividends['total_asset'])}</div>
+                            <div class="small opacity-75 mt-1">净值总资产 - 投资人总资产</div>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="p-3 rounded" style="background: rgba(255,255,255,0.15);">
+                            <div class="small opacity-75">盈亏</div>
+                            <div class="h3 mb-0 {:$myDividends['profit'] >= 0 ? '' : 'text-warning'}">
+                                {:$myDividends['profit'] >= 0 ? '+' : ''}¥{:formatMoney($myDividends['profit'])}
+                            </div>
+                            <div class="small opacity-75 mt-1">= 总资产</div>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="p-3 rounded" style="background: rgba(255,255,255,0.15);">
+                            <div class="small opacity-75">明细</div>
+                            <div class="small">
+                                <div><i class="bi bi-graph-up me-1"></i>净值总资产: <strong>¥{:formatMoney($myDividends['net_value_total'])}</strong></div>
+                                <div><i class="bi bi-people me-1"></i>投资人总资产: <strong>¥{:formatMoney($myDividends['investor_total'])}</strong></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 我发起的资金记录 -->
+<div class="row">
+    <div class="col-lg-12 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="bi bi-send"></i> 资金记录</h5>
+                </div>
+            </div>
+            <div class="card-body">
+                <!-- 筛选条件 -->
+                <div class="row mb-4">
+                    <div class="col-md-3 mb-2">
+                        <label class="form-label small">日期</label>
+                        <input type="date" id="filter_date" class="form-control form-control-sm" value="{$filterDate|default=''}">
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <label class="form-label small">产品名称</label>
+                        <select id="filter_product" class="form-select form-select-sm">
+                            <option value="">全部</option>
+                            {foreach name="allProducts" item="product"}
+                            <option value="{$product.product_id}" {if condition="$filterProduct == $product.product_id"}selected{/if}>{$product.product_id}</option>
+                            {/foreach}
+                        </select>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <label class="form-label small">投资用户</label>
+                        <select id="filter_investor" class="form-select form-select-sm">
+                            <option value="">全部</option>
+                            {foreach name="allInvestors" item="investor"}
+                            <option value="{$investor.id}" {if condition="$filterInvestor == $investor.id"}selected{/if}>{$investor.real_name|default=$investor.username}</option>
+                            {/foreach}
+                        </select>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <label class="form-label small">类型</label>
+                        <select id="filter_type" class="form-select form-select-sm">
+                            <option value="">全部</option>
+                            <option value="in" {if condition="$filterType == 'in'"}selected{/if}>买入</option>
+                            <option value="out" {if condition="$filterType == 'out'"}selected{/if}>赎回</option>
+                        </select>
+                    </div>
+                </div>
+                {if condition="!empty($userInitiatedTransfers)"}
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>日期</th>
+                                <th>产品名称</th>
+                                <th>投资用户</th>
+                                <th>类型</th>
+                                <th>金额</th>
+                                <th>交易份额</th>
+                                <th>剩余份额</th>
+                                <th>单价</th>
+                                <th>状态</th>
+                                <th>备注</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {foreach name="userInitiatedTransfers" item="trans"}
+                            <tr>
+                                <td>{$trans.transfer_date}</td>
+                                <td>{$trans.product_id|default='-'}</td>
+                                <td>
+                                    {if condition="$trans['notes'] == '初始资金'"}
+                                    <span class="text-muted">-</span>
+                                    {elseif condition="$trans['to_user_id'] == $currentUser['id']"}
+                                    <span class="text-primary">自己</span>
+                                    {else}
+                                    {$trans.to_name|default='ID:'.$trans['to_user_id']}
+                                    {/if}
+                                </td>
+                                <td>
+                                    {if condition="$trans['transfer_type'] == 'in'"}
+                                    <span class="badge bg-success">买入</span>
+                                    {else}
+                                    <span class="badge bg-danger">赎回</span>
+                                    {/if}
+                                </td>
+                                <td class="{:$trans['transfer_type'] == 'in' ? 'text-success' : 'text-danger'}">
+                                    {:$trans['transfer_type'] == 'in' ? '+' : '-'}¥{:formatMoney($trans['amount'])}
+                                </td>
+                                <td>{:formatMoney(isset($myTransfersCalc[$trans['id']]) ? $myTransfersCalc[$trans['id']]['shares'] : $trans['shares'], 2)}</td>
+                                <td>{:formatMoney(isset($myTransfersCalc[$trans['id']]) ? $myTransfersCalc[$trans['id']]['remaining_shares'] : 0, 2)}</td>
+                                <td>{:number_format(isset($myTransfersCalc[$trans['id']]) ? $myTransfersCalc[$trans['id']]['net_value'] : $trans['price_per_share'], 5)}</td>
+                                <td>
+                                    {if condition="$trans['delete_requested'] == 1"}
+                                        {if condition="$trans['delete_requester_id'] == $currentUser['id']"}
+                                        <span class="badge bg-warning"><i class="bi bi-clock"></i> 待对方确认删除</span>
+                                        {else}
+                                        <span class="badge bg-danger"><i class="bi bi-exclamation-triangle"></i> 待我确认删除</span>
+                                        {/if}
+                                    {else}
+                                    <span class="badge bg-success"><i class="bi bi-check-circle"></i> 已确认</span>
+                                    {/if}
+                                </td>
+                                <td>{$trans.notes|default='-'}</td>
+                                <td>
+                                    {if condition="$trans['notes'] == '初始资金'"}
+                                    <span class="text-muted small">系统初始</span>
+                                    {elseif condition="$trans['to_user_id'] == $currentUser['id']"}
+                                    {if condition="$trans['delete_requested'] != 1"}
+                                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="showDeleteModal({$trans.id}, 'request')" title="删除">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                    {/if}
+                                    {else}
+                                    {if condition="$trans['delete_requested'] == 1"}
+                                    <span class="text-muted small">已申请删除</span>
+                                    {else}
+                                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="showDeleteModal({$trans.id}, 'request')" title="申请删除">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                    {/if}
+                                    {/if}
+                                </td>
+                            </tr>
+                            {/foreach}
+                        </tbody>
+                    </table>
+                </div>
+                {include file="public/pagination" extraParams="$extraParams" /}
+                {else}
+                <div class="text-center text-muted py-4">
+                    <i class="bi bi-inbox fs-1"></i>
+                    <p class="mt-2">暂无资金记录</p>
+                </div>
+                {/if}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 我的投资人 -->
+<div class="row">
+    <div class="col-lg-12 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-people"></i> 我的投资人</h5>
+            </div>
+            <div class="card-body">
+                {if condition="!empty($investors)"}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>投资人</th>
+                                <th>份额</th>
+                                <th>开始日期</th>
+                                <th>结束日期</th>
+                                <th>状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {foreach name="investors" item="investor"}
+                            <tr>
+                                <td>
+                                    <div class="fw-bold">{$investor.real_name|default=$investor['username']}</div>
+                                    <small class="text-muted">ID: {$investor.investor_id}</small>
+                                </td>
+                                <td>{:formatMoney($investor['total_shares'], 2)}</td>
+                                <td>{$investor.start_date}</td>
+                                <td>{$investor.end_date|default='-'}</td>
+                                <td>
+                                    <span class="badge {$investor['status'] == 'active' ? 'bg-success' : 'bg-secondary'}">
+                                        {$investor['status'] == 'active' ? '活跃' : '已停止'}
+                                    </span>
+                                </td>
+                                <td>
+                                    {if condition="$investor['status'] == 'active'"}
+                                    <button type="button" class="btn btn-sm btn-outline-primary me-1" onclick="showEditModal({$investor.id}, '{$investor.start_date}', '{$investor.notes}', '{$investor.earliest_transfer_date}')">
+                                        <i class="bi bi-pencil"></i> 修改
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" style="opacity:0.5;cursor:not-allowed;" onclick="event.preventDefault();event.stopPropagation();alert('该功能暂不可用！');">
+                                        <i class="bi bi-x"></i> 移除
+                                    </button>
+                                    {else}
+                                    <span class="text-muted">-</span>
+                                    {/if}
+                                </td>
+                            </tr>
+                            {/foreach}
+                        </tbody>
+                    </table>
+                </div>
+                {else}
+                <div class="text-center text-muted py-4">
+                    <i class="bi bi-people fs-1"></i>
+                    <p class="mt-2">暂无投资人</p>
+                </div>
+                {/if}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 基金产品管理 -->
+<div class="row">
+    <div class="col-lg-12 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-box-seam"></i> 基金产品管理</h5>
+            </div>
+            <div class="card-body">
+                {if condition="!empty($userProducts)"}
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped">
+                        <thead class="table-dark">
+                            <tr>
+                                <th style="width:60px">序号</th>
+                                <th>产品名称</th>
+                                <th>类型</th>
+                                <th>分红方式</th>
+                                <th>比例/费率</th>
+                                <th>状态</th>
+                                <th>备注</th>
+                                <th style="width:100px">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {volist name="userProducts" id="up" key="k"}
+                            <tr>
+                                <td>{$k}</td>
+                                <td><strong>{$up.display_name}</strong></td>
+                                <td>
+                                    {if condition="$up.product_type == 'A'"}
+                                    <span class="badge bg-info">A类</span>
+                                    {else}
+                                    <span class="badge bg-warning text-dark">B类</span>
+                                    {/if}
+                                </td>
+                                <td><span class="badge {$up.dividend_method=='分摊盈亏'?'bg-success':'bg-primary'}">{$up.dividend_method}</span></td>
+                                <td>{$up.dividend_ratio}%</td>
+                                <td>
+                                    {if condition="$up.user_status == 1"}
+                                    <span class="badge bg-success">已启用</span>
+                                    {else}
+                                    <span class="badge bg-secondary">已禁用</span>
+                                    {/if}
+                                </td>
+                                <td>{$up.remark|default='-'}</td>
+                                <td>
+                                    {if condition="$up.user_status == 1"}
+                                    <form method="post" action="{:url('transfers/index')}" onsubmit="return confirm('确定要禁用此产品吗？仅对本账户生效。');" style="display:inline;">
+                                        <input type="hidden" name="action" value="toggle_product_status">
+                                        <input type="hidden" name="product_id" value="{$up.id}">
+                                        <button type="submit" class="btn btn-sm btn-outline-warning"><i class="bi bi-pause-circle"></i> 禁用</button>
+                                    </form>
+                                    {else}
+                                    <form method="post" action="{:url('transfers/index')}" onsubmit="return confirm('确定要启用此产品吗？仅对本账户生效。');" style="display:inline;">
+                                        <input type="hidden" name="action" value="toggle_product_status">
+                                        <input type="hidden" name="product_id" value="{$up.id}">
+                                        <button type="submit" class="btn btn-sm btn-outline-success"><i class="bi bi-play-circle"></i> 启用</button>
+                                    </form>
+                                    {/if}
+                                </td>
+                            </tr>
+                            {/volist}
+                        </tbody>
+                    </table>
+                </div>
+                {else}
+                <div class="text-center text-muted py-4">
+                    <i class="bi bi-box-seam fs-1"></i>
+                    <p class="mt-2">暂无产品数据</p>
+                </div>
+                {/if}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="friendSelectModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">选择好友</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <input type="text" class="form-control" id="friendSearchInput" placeholder="搜索好友...">
+                </div>
+                <div id="friendSelectList" style="max-height:400px;overflow-y:auto;">
+                    <div class="text-center py-4">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">加载中...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="deleteModalTitle">删除确认</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" id="deleteForm">
+                <input type="hidden" name="action" id="deleteAction" value="">
+                <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                <input type="hidden" name="transfer_id" id="deleteTransferId" value="">
+                <div class="modal-body">
+                    <p id="deleteModalMessage" class="mb-3"></p>
+                    <div class="mb-3">
+                        <label class="form-label">请输入二次密码确认</label>
+                        <input type="password" class="form-control" name="second_password" id="deleteSecondPassword" placeholder="请输入6位数字二次密码" maxlength="6" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-danger" id="deleteSubmitBtn">确认</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="cancelModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="cancelModalTitle">撤销确认</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" id="cancelForm">
+                <input type="hidden" name="action" id="cancelAction" value="">
+                <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                <input type="hidden" name="transfer_id" id="cancelTransferId" value="">
+                <div class="modal-body">
+                    <p id="cancelModalMessage" class="mb-3"></p>
+                    <div class="mb-3">
+                        <label class="form-label">请输入二次密码确认</label>
+                        <input type="password" class="form-control" name="second_password" id="cancelSecondPassword" placeholder="请输入6位数字二次密码" maxlength="6" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-secondary" id="cancelSubmitBtn">确认撤销</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="confirmTransferModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">确认申请</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" id="confirmTransferForm">
+                <input type="hidden" name="action" value="confirm_transfer">
+                <input type="hidden" name="transfer_id" id="confirm_transfer_id" value="">
+                <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                <div class="modal-body">
+                    <p class="mb-3">确定要确认此申请吗？</p>
+                    <div class="mb-3">
+                        <label class="form-label">请输入二次密码确认</label>
+                        <input type="password" class="form-control" name="second_password" id="confirm_second_password" placeholder="请输入6位数字二次密码" maxlength="6" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-success">确认</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="rejectTransferModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">拒绝申请</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" id="rejectTransferForm">
+                <input type="hidden" name="action" value="reject_transfer">
+                <input type="hidden" name="transfer_id" id="reject_transfer_id" value="">
+                <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                <div class="modal-body">
+                    <p class="mb-3">确定要拒绝此申请吗？</p>
+                    <div class="mb-3">
+                        <label class="form-label">请输入二次密码确认</label>
+                        <input type="password" class="form-control" name="second_password" id="reject_second_password" placeholder="请输入6位数字二次密码" maxlength="6" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-danger">拒绝</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 修改投资人弹窗 -->
+<div class="modal fade" id="editInvestorModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">修改投资人信息</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" id="editInvestorForm">
+                <input type="hidden" name="action" value="edit_investor">
+                <input type="hidden" name="investor_rel_id" id="edit_investor_rel_id">
+                <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">开始日期</label>
+                        <input type="date" class="form-control" name="start_date" id="edit_start_date" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">备注</label>
+                        <textarea class="form-control" name="notes" id="edit_notes" rows="2"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">二级密码确认</label>
+                        <input type="password" class="form-control" name="password" id="edit_password" required placeholder="请输入二级密码">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">提交修改请求</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 撤销修改请求弹窗 -->
+<div class="modal fade" id="cancelRequestModal" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">撤销修改请求</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" id="cancelRequestForm">
+                <input type="hidden" name="action" value="cancel_edit_request">
+                <input type="hidden" name="request_id" id="cancel_request_id">
+                <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                <div class="modal-body">
+                    <p class="text-muted">确定要撤销此修改请求吗？</p>
+                    <div class="mb-3">
+                        <label class="form-label">二级密码确认</label>
+                        <input type="password" class="form-control" name="password" id="cancel_request_password" required placeholder="请输入二级密码">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-warning">确认撤销</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 移除投资人弹窗 -->
+<div class="modal fade" id="removeInvestorModal" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">移除投资人</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" id="removeInvestorForm">
+                <input type="hidden" name="action" value="remove_investor">
+                <input type="hidden" name="investor_rel_id" id="remove_investor_rel_id">
+                <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                <div class="modal-body">
+                    <p class="text-muted mb-2">确定要移除此投资人吗？</p>
+                    <p class="small text-danger mb-3">当前份额：<span id="remove_shares_display">0</span></p>
+                    <div class="mb-3">
+                        <label class="form-label">二级密码确认</label>
+                        <input type="password" class="form-control" name="password" id="remove_password" required placeholder="请输入二级密码">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-danger">确认移除</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+var investorTotalAsset = 0;
+var maxAmount = 0;
+var editInvestorModal = null;
+var cancelRequestModal = null;
+var removeInvestorModal = null;
+
+document.addEventListener('DOMContentLoaded', function() {
+    editInvestorModal = new bootstrap.Modal(document.getElementById('editInvestorModal'));
+    cancelRequestModal = new bootstrap.Modal(document.getElementById('cancelRequestModal'));
+    removeInvestorModal = new bootstrap.Modal(document.getElementById('removeInvestorModal'));
+    
+    // 筛选功能
+    var filterDate = document.getElementById('filter_date');
+    var filterProduct = document.getElementById('filter_product');
+    var filterInvestor = document.getElementById('filter_investor');
+    var filterType = document.getElementById('filter_type');
+    
+    function applyFilters() {
+        var params = new URLSearchParams();
+        if (filterDate && filterDate.value) {
+            params.set('filter_date', filterDate.value);
+        }
+        if (filterProduct && filterProduct.value) {
+            params.set('filter_product', filterProduct.value);
+        }
+        if (filterInvestor && filterInvestor.value) {
+            params.set('filter_investor', filterInvestor.value);
+        }
+        if (filterType && filterType.value) {
+            params.set('filter_type', filterType.value);
+        }
+        var url = '/transfers';
+        if (params.toString()) {
+            url += '?' + params.toString();
+        }
+        window.location.href = url;
+    }
+    
+    if (filterDate) {
+        filterDate.addEventListener('change', applyFilters);
+    }
+    if (filterProduct) {
+        filterProduct.addEventListener('change', applyFilters);
+    }
+    if (filterInvestor) {
+        filterInvestor.addEventListener('change', applyFilters);
+    }
+    if (filterType) {
+        filterType.addEventListener('change', applyFilters);
+    }
+    
+    var transferDateInput = document.querySelector('input[name="transfer_date"]');
+    if (transferDateInput) {
+        transferDateInput.addEventListener('change', function() {
+            var transferType = document.getElementById('transfer_type').value;
+            var friendId = document.getElementById('selected_friend_id').value;
+            if (transferType === 'out' && friendId) {
+                loadInvestorAsset(friendId);
+            }
+        });
+    }
+
+    var addTransferForm = document.getElementById('addTransferForm');
+    if (addTransferForm) {
+        addTransferForm.addEventListener('submit', function(e) {
+            var dateValue = document.querySelector('input[name="transfer_date"]').value;
+            if (dateValue) {
+                var date = new Date(dateValue);
+                var dayOfWeek = date.getDay();
+                if (dayOfWeek === 0 || dayOfWeek === 6) {
+                    e.preventDefault();
+                    alert('请选择周一至周五的日期！');
+                    return false;
+                }
+            }
+            
+            var amountInput = document.getElementById('amount_input');
+            var amount = parseFloat(amountInput.value) || 0;
+            var transferType = document.getElementById('transfer_type').value;
+            
+            if (transferType === 'in' && amount > 100000) {
+                e.preventDefault();
+                alert('转入金额不能超过10万元！');
+                return false;
+            }
+            
+            if (transferType === 'out' && maxAmount > 0 && amount > maxAmount) {
+                e.preventDefault();
+                alert('赎回金额不能超过该用户的总资产！');
+                return false;
+            }
+            
+            var submitBtn = this.querySelector('button[type="submit"]');
+            if (submitBtn && !submitBtn.disabled) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> 提交中...';
+            }
+        });
+    }
+    
+    var deleteForm = document.getElementById('deleteForm');
+    if (deleteForm) {
+        deleteForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            var formData = new FormData(this);
+            var submitBtn = document.getElementById('deleteSubmitBtn');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> 处理中...';
+            
+            fetch('/transfers', {
+                method: 'POST',
+                body: formData,
+                credentials: 'same-origin'
+            })
+            .then(function(r) { return r.text(); })
+            .then(function(text) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = '确认';
+                
+                if (text.includes('alert-danger') || text.includes('alert-warning')) {
+                    var parser = new DOMParser();
+                    var doc = parser.parseFromString(text, 'text/html');
+                    var alertDiv = doc.querySelector('.alert-danger, .alert-warning');
+                    if (alertDiv) {
+                        alert(alertDiv.textContent.trim());
+                        return;
+                    }
+                }
+                
+                var modal = bootstrap.Modal.getInstance(document.getElementById('deleteModal'));
+                if (modal) {
+                    modal.hide();
+                }
+                location.reload();
+            })
+            .catch(function(err) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = '确认';
+                alert('操作失败，请重试: ' + err.message);
+            });
+        });
+    }
+    
+    var cancelForm = document.getElementById('cancelForm');
+    if (cancelForm) {
+        cancelForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            var formData = new FormData(this);
+            var submitBtn = document.getElementById('cancelSubmitBtn');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> 处理中...';
+            
+            fetch('/transfers', {
+                method: 'POST',
+                body: formData,
+                credentials: 'same-origin'
+            })
+            .then(function(r) { return r.text(); })
+            .then(function(text) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = '确认撤销';
+                
+                if (text.includes('alert-danger') || text.includes('alert-warning')) {
+                    var parser = new DOMParser();
+                    var doc = parser.parseFromString(text, 'text/html');
+                    var alertDiv = doc.querySelector('.alert-danger, .alert-warning');
+                    if (alertDiv) {
+                        alert(alertDiv.textContent.trim());
+                        return;
+                    }
+                }
+                
+                var modal = bootstrap.Modal.getInstance(document.getElementById('cancelModal'));
+                if (modal) {
+                    modal.hide();
+                }
+                location.reload();
+            })
+            .catch(function(err) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = '确认撤销';
+                alert('操作失败，请重试: ' + err.message);
+            });
+        });
+    }
+});
+
+function showConfirmTransferModal(transferId) {
+    document.getElementById('confirm_transfer_id').value = transferId;
+    document.getElementById('confirm_second_password').value = '';
+    var modal = new bootstrap.Modal(document.getElementById('confirmTransferModal'));
+    modal.show();
+}
+
+function showRejectTransferModal(transferId) {
+    document.getElementById('reject_transfer_id').value = transferId;
+    document.getElementById('reject_second_password').value = '';
+    var modal = new bootstrap.Modal(document.getElementById('rejectTransferModal'));
+    modal.show();
+}
+
+function showFriendSelectModal() {
+    var modal = new bootstrap.Modal(document.getElementById('friendSelectModal'));
+    document.getElementById('friendSearchInput').value = '';
+    loadFriendList();
+    modal.show();
+}
+
+function loadFriendList(keyword) {
+    var listContainer = document.getElementById('friendSelectList');
+    listContainer.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-primary"></div></div>';
+    
+    var url = '/api/friend-list';
+    if (keyword) {
+        url += '?keyword=' + encodeURIComponent(keyword);
+    }
+    
+    fetch(url)
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.code === 200) {
+                renderFriendList(data.data.friends);
+            } else {
+                listContainer.innerHTML = '<div class="alert alert-danger">' + data.message + '</div>';
+            }
+        })
+        .catch(function() {
+            listContainer.innerHTML = '<div class="alert alert-danger">加载失败</div>';
+        });
+}
+
+function renderFriendList(friends) {
+    var listContainer = document.getElementById('friendSelectList');
+    
+    if (!friends || friends.length === 0) {
+        listContainer.innerHTML = '<div class="text-center text-muted py-4">暂无好友</div>';
+        return;
+    }
+    
+    var html = '<div class="list-group list-group-flush">';
+    for (var i = 0; i < friends.length; i++) {
+        var friend = friends[i];
+        var avatarHtml = '';
+        if (friend.avatar) {
+            avatarHtml = '<img src="' + friend.avatar + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">';
+        } else {
+            avatarHtml = (friend.real_name || friend.username || 'U').charAt(0);
+        }
+        var displayName = friend.real_name || friend.username;
+        var selfBadge = friend.is_self ? '<span class="badge bg-primary ms-1">我</span>' : '';
+        
+        html += '<div class="list-group-item list-group-item-action d-flex align-items-center" onclick="selectFriend(' + friend.id + ', \'' + displayName + '\')" style="cursor:pointer;">';
+        html += '<div class="user-avatar me-3" style="width:40px;height:40px;font-size:16px;">' + avatarHtml + '</div>';
+        html += '<div class="flex-grow-1">';
+        html += '<div class="fw-bold">' + displayName + '</div>';
+        html += '<small class="text-muted">ID: ' + friend.id + ' ' + selfBadge + '</small>';
+        html += '</div></div>';
+    }
+    html += '</div>';
+    listContainer.innerHTML = html;
+}
+
+function selectFriend(id, name) {
+    document.getElementById('selected_friend_id').value = id;
+    document.getElementById('selected_friend_display').value = name + ' (ID: ' + id + ')';
+    var modal = bootstrap.Modal.getInstance(document.getElementById('friendSelectModal'));
+    if (modal) {
+        modal.hide();
+    }
+    
+    var transferType = document.getElementById('transfer_type').value;
+    if (transferType === 'out') {
+        loadInvestorAsset(id);
+    }
+}
+
+function onTransferTypeChange() {
+    var transferType = document.getElementById('transfer_type').value;
+    var amountHint = document.getElementById('amount_hint');
+    var amountInput = document.getElementById('amount_input');
+    var transferAllBtn = document.getElementById('transfer_all_btn_container');
+    
+    investorTotalAsset = 0;
+    maxAmount = 0;
+    amountInput.value = '';
+    transferAllBtn.style.display = 'none';
+    
+    if (transferType === 'in') {
+        maxAmount = 100000;
+        amountHint.innerHTML = '<i class="bi bi-info-circle me-1"></i>单笔转入最高 <strong>10万元</strong>';
+        amountInput.max = 100000;
+    } else if (transferType === 'out') {
+        var friendId = document.getElementById('selected_friend_id').value;
+        if (friendId) {
+            amountHint.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>正在获取用户资产...';
+            loadInvestorAsset(friendId);
+        } else {
+            amountHint.innerHTML = '<i class="bi bi-info-circle me-1"></i>请先选择好友';
+        }
+    } else {
+        amountHint.textContent = '请先选择类型';
+    }
+}
+
+function loadInvestorAsset(investorId) {
+    var amountHint = document.getElementById('amount_hint');
+    var transferAllBtn = document.getElementById('transfer_all_btn_container');
+    var transferDate = document.querySelector('input[name="transfer_date"]').value || '';
+    
+    var url = '/api/investor-asset?id=' + investorId;
+    if (transferDate) {
+        url += '&date=' + transferDate;
+    }
+    
+    fetch(url)
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.code === 200) {
+                investorTotalAsset = data.data.total_asset;
+                investorTotalAsset = Math.round(investorTotalAsset * 100) / 100;
+                maxAmount = investorTotalAsset;
+                document.getElementById('amount_input').max = investorTotalAsset;
+                
+                if (investorTotalAsset > 0) {
+                    var dateInfo = data.data.previous_date ? ' (上一交易日 ' + data.data.previous_date + ')' : '';
+                    amountHint.innerHTML = '<i class="bi bi-info-circle me-1"></i>该用户上一交易日总资产: <strong>¥' + investorTotalAsset.toFixed(2) + '</strong>' + dateInfo + '，赎回不能超过此金额';
+                    transferAllBtn.style.display = 'block';
+                } else {
+                    amountHint.innerHTML = '<i class="bi bi-exclamation-circle me-1"></i>该用户上一交易日总资产为 <strong>0</strong>，无法赎回';
+                    transferAllBtn.style.display = 'none';
+                }
+            } else {
+                amountHint.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i>' + (data.message || '获取用户资产失败');
+                transferAllBtn.style.display = 'none';
+            }
+        })
+        .catch(function() {
+            amountHint.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i>获取用户资产失败';
+            transferAllBtn.style.display = 'none';
+        });
+}
+
+function transferAll() {
+    if (investorTotalAsset > 0) {
+        document.getElementById('amount_input').value = investorTotalAsset.toFixed(2);
+    }
+}
+
+document.getElementById('friendSearchInput').addEventListener('input', function() {
+    loadFriendList(this.value);
+});
+
+var deleteAction = '';
+function showDeleteModal(transferId, action) {
+    deleteAction = action;
+    document.getElementById('deleteTransferId').value = transferId;
+    document.getElementById('deleteSecondPassword').value = '';
+    document.getElementById('deleteAction').value = action === 'request' ? 'delete_transfer' : 'confirm_delete_transfer';
+    
+    var title = document.getElementById('deleteModalTitle');
+    var message = document.getElementById('deleteModalMessage');
+    var submitBtn = document.getElementById('deleteSubmitBtn');
+    
+    if (action === 'request') {
+        title.textContent = '申请删除';
+        message.textContent = '确定要申请删除此记录吗？删除申请将发送给对方确认。';
+        submitBtn.textContent = '申请删除';
+    } else {
+        title.textContent = '确认删除';
+        message.textContent = '确定要确认删除此记录吗？删除后将无法恢复。';
+        submitBtn.textContent = '确认删除';
+    }
+    
+    var modal = new bootstrap.Modal(document.getElementById('deleteModal'));
+    modal.show();
+}
+
+function showCancelModal(transferId, type) {
+    document.getElementById('cancelTransferId').value = transferId;
+    document.getElementById('cancelSecondPassword').value = '';
+
+    var title = document.getElementById('cancelModalTitle') || {};
+    var message = document.getElementById('cancelModalMessage') || {};
+    var actionInput = document.getElementById('cancelAction');
+
+    if (type === 'transfer') {
+        if (title.textContent !== undefined) title.textContent = '撤销投资记录';
+        if (message.textContent !== undefined) message.textContent = '确定要撤销此投资记录吗？撤销后记录将被删除。';
+        actionInput.value = 'cancel_transfer';
+    } else {
+        if (title.textContent !== undefined) title.textContent = '撤销删除申请';
+        if (message.textContent !== undefined) message.textContent = '确定要撤销删除申请吗？撤销后记录将保留。';
+        actionInput.value = 'cancel_delete_request';
+    }
+
+    var modal = new bootstrap.Modal(document.getElementById('cancelModal'));
+    modal.show();
+}
+
+function showEditModal(id, startDate, notes, earliestDate) {
+    document.getElementById('edit_investor_rel_id').value = id;
+    document.getElementById('edit_start_date').value = startDate;
+    document.getElementById('edit_notes').value = notes || '';
+    document.getElementById('edit_password').value = '';
+
+    var dateInput = document.getElementById('edit_start_date');
+    if (earliestDate && earliestDate !== '') {
+        dateInput.min = earliestDate;
+    } else {
+        dateInput.removeAttribute('min');
+    }
+
+    editInvestorModal.show();
+}
+
+function showCancelChangeRequestModal(requestId) {
+    document.getElementById('cancel_request_id').value = requestId;
+    document.getElementById('cancel_request_password').value = '';
+    cancelRequestModal.show();
+}
+
+function showRemoveModal(investorRelId, totalShares) {
+    if (totalShares >= 0.001) {
+        alert('份额必须低于0.001才能移除！当前份额：' + totalShares.toFixed(4));
+        return;
+    }
+    document.getElementById('remove_investor_rel_id').value = investorRelId;
+    document.getElementById('remove_shares_display').textContent = totalShares.toFixed(4);
+    document.getElementById('remove_password').value = '';
+    removeInvestorModal.show();
+}
+</script>
+{/block}

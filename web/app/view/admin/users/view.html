@@ -1,0 +1,688 @@
+{extend name="public/admin_layout" /}
+{block name="content"}
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">
+            <i class="bi bi-person-lines-fill"></i> 用户详情
+        </h5>
+        <a href="/admin/users" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> 返回用户列表
+        </a>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-4">
+                <div class="text-center mb-4">
+                    <div class="user-avatar" style="width:120px;height:120px;font-size:48px;margin:0 auto 16px;">
+                        {if condition="!empty($user['avatar'])"}
+                        <img src="{$user.avatar}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
+                        {else}
+                        {$user.real_name|mb_substr=0,1,'utf-8'}
+                        {/if}
+                    </div>
+                    <h4 class="mb-1">{$user.username}</h4>
+                    <p class="text-muted mb-2">{$user.real_name}</p>
+                    <span class="badge {$user['role'] == 'admin' ? 'bg-danger' : 'bg-primary'}">
+                        {$user['role'] == 'admin' ? '管理员' : '用户'}
+                    </span>
+                    <span class="badge {$user['status'] ? 'bg-success' : 'bg-secondary'} ms-2">
+                        {$user['status'] ? '正常' : '禁用'}
+                    </span>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <h6>统计信息</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="list-group">
+                            <a href="javascript:void(0)" class="list-group-item list-group-item-action" onclick="showUserAssets({$user.id})">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span><i class="bi bi-wallet me-2"></i>资产记录</span>
+                                    <span class="badge bg-primary">{$assetCount}</span>
+                                </div>
+                            </a>
+                            <a href="javascript:void(0)" class="list-group-item list-group-item-action" onclick="showUserTransfers({$user.id})">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span><i class="bi bi-exchange me-2"></i>资金划转</span>
+                                    <span class="badge bg-primary">{$transferCount}</span>
+                                </div>
+                            </a>
+                            <a href="javascript:void(0)" class="list-group-item list-group-item-action" onclick="showUserStocks({$user.id})">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span><i class="bi bi-bar-chart-line me-2"></i>股票持仓</span>
+                                    <span class="badge bg-primary">{$stockCount}</span>
+                                </div>
+                            </a>
+                            <a href="javascript:void(0)" class="list-group-item list-group-item-action" onclick="showUserFriends({$user.id})">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span><i class="bi bi-people me-2"></i>好友数量</span>
+                                    <span class="badge bg-primary">{$friendCount}</span>
+                                </div>
+                            </a>
+                            <a href="javascript:void(0)" class="list-group-item list-group-item-action" onclick="showUserOperations({$user.id})">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span><i class="bi bi-clock-history me-2"></i>操作记录</span>
+                                    <span class="badge bg-primary">{$operationCount}</span>
+                                </div>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-8">
+                <div class="card">
+                    <div class="card-header">
+                        <h6>基本信息</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row mb-3">
+                            <div class="col-sm-4 text-muted">用户ID</div>
+                            <div class="col-sm-8">{$user.id}</div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-sm-4 text-muted">用户名</div>
+                            <div class="col-sm-8">{$user.username}</div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-sm-4 text-muted">真实姓名</div>
+                            <div class="col-sm-8">{$user.real_name|default='-'} </div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-sm-4 text-muted">手机号</div>
+                            <div class="col-sm-8">{$user.phone|default='-'} </div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-sm-4 text-muted">邮箱</div>
+                            <div class="col-sm-8">{$user.email|default='-'} </div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-sm-4 text-muted">个性签名</div>
+                            <div class="col-sm-8">
+                                {if condition="!empty($user['signature'])"}
+                                    <span class="text-secondary"><i class="bi bi-quote me-1"></i>{$user.signature}</span>
+                                {else /}
+                                    <span class="text-muted">-</span>
+                                {/if}
+                            </div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-sm-4 text-muted">角色</div>
+                            <div class="col-sm-8">
+                                {if condition="$user['id'] == 1000"}
+                                <span class="badge bg-dark">超级管理员</span>
+                                {else}
+                                <span class="badge {$user['role'] == 'admin' ? 'bg-danger' : 'bg-primary'}">
+                                    {$user['role'] == 'admin' ? '管理员' : '用户'}
+                                </span>
+                                {/if}
+                            </div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-sm-4 text-muted">状态</div>
+                            <div class="col-sm-8">
+                                {if condition="$user['id'] == 1000"}
+                                <span class="badge bg-success">永久启用</span>
+                                {else}
+                                <span class="badge {$user['status'] ? 'bg-success' : 'bg-secondary'}">
+                                    {$user['status'] ? '正常' : '禁用'}
+                                </span>
+                                {/if}
+                            </div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-sm-4 text-muted">注册时间</div>
+                            <div class="col-sm-8">{$user.created_at}</div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-sm-4 text-muted">最后更新</div>
+                            <div class="col-sm-8">{$user.updated_at}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12 mb-4">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-chat-dots me-2"></i>聊天记录</h5>
+                <div class="d-flex align-items-center gap-2">
+                    <label class="text-muted small mb-0">聊天对象：</label>
+                    <select class="form-select form-select-sm" id="chatUserSelect" style="width:200px;" onchange="onChatUserChange()">
+                        <option value="">全部聊天记录</option>
+                    </select>
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="chatRecordsArea">
+                    <div class="text-center text-muted py-4">
+                        <i class="bi bi-chat-dots fs-1"></i>
+                        <p class="mt-2">加载中...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 数据详情模态框 -->
+<div class="modal fade" id="dataModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="dataModalTitle">详情</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="dataModalBody">
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">加载中...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+var currentUserId = {$user.id};
+var chatWithUserId = 0;
+var dataModal = null;
+
+document.addEventListener('DOMContentLoaded', function() {
+    dataModal = new bootstrap.Modal(document.getElementById('dataModal'));
+    loadChatRecords();
+});
+
+// 显示用户资产记录
+function showUserAssets(userId) {
+    currentDataUserId = userId;
+    currentDataType = 'assets';
+    currentDataPage = 1;
+    loadDataWithFilters();
+}
+
+function showUserTransfers(userId) {
+    currentDataUserId = userId;
+    currentDataType = 'transfers';
+    currentDataPage = 1;
+    loadDataWithFilters();
+}
+
+function showUserStocks(userId) {
+    currentDataUserId = userId;
+    currentDataType = 'stocks';
+    currentDataPage = 1;
+    loadDataWithFilters();
+}
+
+function showUserFriends(userId) {
+    currentDataUserId = userId;
+    currentDataType = 'friends';
+    currentDataPage = 1;
+    loadDataWithFilters();
+}
+
+function showUserOperations(userId) {
+    currentDataUserId = userId;
+    currentDataType = 'operations';
+    currentDataPage = 1;
+    loadDataWithFilters();
+}
+
+var currentDataUserId = 0;
+var currentDataType = '';
+var currentDataPage = 1;
+var currentDataPagination = null;
+
+function loadDataWithFilters() {
+    var userId = currentDataUserId;
+    var type = currentDataType;
+    var page = currentDataPage;
+    
+    var titles = {
+        'assets': '资产记录',
+        'transfers': '资金划转',
+        'stocks': '股票持仓',
+        'friends': '好友列表',
+        'operations': '操作记录'
+    };
+    
+    var urls = {
+        'assets': '/admin/users/getAssets',
+        'transfers': '/admin/users/getTransfers',
+        'stocks': '/admin/users/getStocks',
+        'friends': '/admin/users/getFriends',
+        'operations': '/admin/users/getOperations'
+    };
+    
+    document.getElementById('dataModalTitle').textContent = titles[type];
+    
+    // 构建筛选UI
+    var filterHtml = '<div class="mb-3">';
+    filterHtml += '<div class="row g-2">';
+    filterHtml += '<div class="col-md-4"><div class="input-group"><span class="input-group-text"><i class="bi bi-search"></i></span><input type="text" class="form-control" id="dataSearchInput" placeholder="搜索..."></div></div>';
+    
+    // 根据类型添加不同的筛选
+    if (type === 'transfers') {
+        filterHtml += '<div class="col-md-3"><select class="form-select" id="transferTypeFilter"><option value="">全部类型</option><option value="in">转入</option><option value="out">转出</option></select></div>';
+        filterHtml += '<div class="col-md-3"><select class="form-select" id="confirmedFilter"><option value="">全部状态</option><option value="1">已确认</option><option value="0">待确认</option></select></div>';
+    } else if (type === 'friends') {
+        filterHtml += '<div class="col-md-3"><select class="form-select" id="statusFilter"><option value="">全部状态</option><option value="accepted">已接受</option><option value="pending">待确认</option><option value="rejected">已拒绝</option></select></div>';
+    } else if (type === 'operations') {
+        filterHtml += '<div class="col-md-3"><select class="form-select" id="operationTypeFilter"><option value="">全部类型</option><option value="login_success">登录成功</option><option value="login_failed">登录失败</option><option value="logout">退出登录</option><option value="register">注册</option><option value="update_profile">更新资料</option><option value="change_password">修改密码</option><option value="upload_avatar">上传头像</option><option value="add_transfer">添加转账</option><option value="delete_transfer">删除转账</option><option value="cancel_transfer">取消转账</option></select></div>';
+    }
+    
+    filterHtml += '<div class="col-md-2 text-end"><button class="btn btn-primary w-100" onclick="performSearch()"><i class="bi bi-search"></i> 搜索</button></div>';
+    filterHtml += '</div></div>';
+    
+    filterHtml += '<div id="dataContent"><div class="text-center py-4"><div class="spinner-border text-primary"></div></div></div>';
+    filterHtml += '<div id="dataPagination"></div>';
+    
+    document.getElementById('dataModalBody').innerHTML = filterHtml;
+    dataModal.show();
+    
+    // 延迟加载数据，确保DOM已创建
+    setTimeout(function() {
+        fetchDataWithParams();
+    }, 100);
+}
+
+function performSearch() {
+    currentDataPage = 1;
+    fetchDataWithParams();
+}
+
+function fetchDataWithParams() {
+    var userId = currentDataUserId;
+    var type = currentDataType;
+    var page = currentDataPage;
+    
+    var params = new URLSearchParams();
+    params.append('id', userId);
+    params.append('page', page);
+    params.append('page_size', 10);
+    
+    var urls = {
+        'assets': '/admin/users/getAssets',
+        'transfers': '/admin/users/getTransfers',
+        'stocks': '/admin/users/getStocks',
+        'friends': '/admin/users/getFriends',
+        'operations': '/admin/users/getOperations'
+    };
+    
+    // 获取搜索值
+    var searchInput = document.getElementById('dataSearchInput');
+    if (searchInput && searchInput.value) {
+        params.append('search', searchInput.value);
+    }
+    
+    // 根据类型获取筛选值
+    if (type === 'transfers') {
+        var transferType = document.getElementById('transferTypeFilter');
+        if (transferType && transferType.value) params.append('transfer_type', transferType.value);
+        var confirmed = document.getElementById('confirmedFilter');
+        if (confirmed && confirmed.value) params.append('confirmed', confirmed.value);
+    }
+    
+    if (type === 'friends') {
+        var status = document.getElementById('statusFilter');
+        if (status && status.value) params.append('status', status.value);
+    }
+    
+    if (type === 'operations') {
+        var operationType = document.getElementById('operationTypeFilter');
+        if (operationType && operationType.value) params.append('operation_type', operationType.value);
+    }
+    
+    if (type === 'assets' || type === 'transfers' || type === 'operations') {
+        var dateFrom = document.getElementById('dateFromFilter');
+        if (dateFrom && dateFrom.value) params.append('date_from', dateFrom.value);
+        var dateTo = document.getElementById('dateToFilter');
+        if (dateTo && dateTo.value) params.append('date_to', dateTo.value);
+    }
+    
+    fetch(urls[type] + '?' + params.toString())
+        .then(r => r.json())
+        .then(data => {
+            if (data.code === 200) {
+                currentDataPagination = data.data.pagination;
+                renderDataContent(type, data.data);
+            } else {
+                document.getElementById('dataContent').innerHTML = '<div class="text-center text-danger py-4">' + (data.msg || '加载失败') + '</div>';
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            document.getElementById('dataContent').innerHTML = '<div class="text-center text-danger py-4">加载失败: ' + error.message + '</div>';
+        });
+}
+
+function renderDataContent(type, data) {
+    var html = '';
+    var pagination = data.pagination;
+    
+    if (type === 'assets') {
+        var assets = data.assets;
+        if (assets && assets.length > 0) {
+            html = '<div class="table-responsive"><table class="table table-hover table-sm">';
+            html += '<thead><tr><th>日期</th><th>总资产</th><th>现金</th><th>股票市值</th><th>日收益</th><th>日收益率</th></tr></thead><tbody>';
+            assets.forEach(function(item) {
+                var rateClass = item.daily_rate >= 0 ? 'text-danger' : 'text-success';
+                var profitClass = item.daily_profit >= 0 ? 'text-danger' : 'text-success';
+                html += '<tr>';
+                html += '<td>' + item.asset_date + '</td>';
+                html += '<td>¥' + formatMoney(item.total_asset) + '</td>';
+                html += '<td>¥' + formatMoney(item.cash || 0) + '</td>';
+                html += '<td>¥' + formatMoney(item.stock_value || 0) + '</td>';
+                html += '<td class="' + profitClass + '">' + (item.daily_profit >= 0 ? '+' : '') + '¥' + formatMoney(item.daily_profit) + '</td>';
+                html += '<td class="' + rateClass + '">' + (item.daily_rate >= 0 ? '+' : '') + parseFloat(item.daily_rate).toFixed(2) + '%</td>';
+                html += '</tr>';
+            });
+            html += '</tbody></table></div>';
+        } else {
+            html = '<div class="text-center text-muted py-4"><i class="bi bi-inbox fs-1"></i><p class="mt-2">暂无资产记录</p></div>';
+        }
+    } else if (type === 'transfers') {
+        var transfers = data.transfers;
+        if (transfers && transfers.length > 0) {
+            html = '<div class="table-responsive"><table class="table table-hover table-sm">';
+            html += '<thead><tr><th>日期</th><th>类型</th><th>对方</th><th>金额</th><th>份额</th><th>状态</th></tr></thead><tbody>';
+            transfers.forEach(function(item) {
+                var typeIcon = item.transfer_type === 'in' ? 'bi-arrow-down-circle text-success' : 'bi-arrow-up-circle text-danger';
+                var typeText = item.transfer_type === 'in' ? '转入' : '转出';
+                var otherName = item.transfer_type === 'in' ? (item.from_name || 'ID:' + item.from_user_id) : (item.to_name || 'ID:' + item.to_user_id);
+                html += '<tr>';
+                html += '<td>' + item.transfer_date + '</td>';
+                html += '<td><i class="bi ' + typeIcon + ' me-1"></i>' + typeText + '</td>';
+                html += '<td>' + otherName + '</td>';
+                html += '<td class="' + (item.transfer_type === 'in' ? 'text-success' : 'text-danger') + '">¥' + formatMoney(item.amount) + '</td>';
+                html += '<td>' + parseFloat(item.shares || 0).toFixed(2) + '</td>';
+                html += '<td>' + (item.confirmed ? '<span class="badge bg-success">已确认</span>' : '<span class="badge bg-warning">待确认</span>') + '</td>';
+                html += '</tr>';
+            });
+            html += '</tbody></table></div>';
+        } else {
+            html = '<div class="text-center text-muted py-4"><i class="bi bi-inbox fs-1"></i><p class="mt-2">暂无资金划转记录</p></div>';
+        }
+    } else if (type === 'stocks') {
+        var stocks = data.stocks;
+        if (stocks && stocks.length > 0) {
+            html = '<div class="table-responsive"><table class="table table-hover table-sm">';
+            html += '<thead><tr><th>股票代码</th><th>股票名称</th><th>持仓数量</th><th>成本价</th><th>总成本</th></tr></thead><tbody>';
+            stocks.forEach(function(item) {
+                html += '<tr>';
+                html += '<td>' + item.stock_code + '</td>';
+                html += '<td>' + (item.stock_name || '-') + '</td>';
+                html += '<td>' + parseFloat(item.total_shares || 0).toFixed(2) + '</td>';
+                html += '<td>¥' + parseFloat(item.avg_cost || 0).toFixed(4) + '</td>';
+                html += '<td>¥' + formatMoney(item.total_cost || 0) + '</td>';
+                html += '</tr>';
+            });
+            html += '</tbody></table></div>';
+        } else {
+            html = '<div class="text-center text-muted py-4"><i class="bi bi-inbox fs-1"></i><p class="mt-2">暂无股票持仓</p></div>';
+        }
+    } else if (type === 'friends') {
+        var friends = data.friends;
+        if (friends && friends.length > 0) {
+            html = '<div class="list-group">';
+            friends.forEach(function(item) {
+                var displayName = item.friend_real_name || item.friend_username || 'ID: ' + item.friend_id;
+                var avatarHtml = item.friend_avatar 
+                    ? '<img src="' + item.friend_avatar + '" style="width:50px;height:50px;border-radius:50%;object-fit:cover;border:2px solid #dee2e6;">'
+                    : '<div class="bg-primary text-white d-flex align-items-center justify-content-center" style="width:50px;height:50px;border-radius:50%;font-size:20px;font-weight:bold;">' + displayName.charAt(0) + '</div>';
+                var statusBadge = item.status === 'accepted' ? '<span class="badge bg-success ms-2">已接受</span>' : 
+                                 (item.status === 'pending' ? '<span class="badge bg-warning ms-2">待确认</span>' : '<span class="badge bg-secondary ms-2">已拒绝</span>');
+                
+                html += '<div class="list-group-item">';
+                html += '<div class="d-flex align-items-center">';
+                html += avatarHtml;
+                html += '<div class="ms-3 flex-grow-1">';
+                html += '<div class="d-flex align-items-center">';
+                html += '<span class="fw-bold">' + displayName + '</span>';
+                html += statusBadge;
+                html += '</div>';
+                html += '<small class="text-muted d-block">ID: ' + item.friend_id + '</small>';
+                if (item.friend_phone) {
+                    html += '<small class="text-muted d-block"><i class="bi bi-telephone me-1"></i>' + item.friend_phone + '</small>';
+                }
+                if (item.friend_email) {
+                    html += '<small class="text-muted d-block"><i class="bi bi-envelope me-1"></i>' + item.friend_email + '</small>';
+                }
+                html += '</div>';
+                html += '<small class="text-muted text-end" style="min-width:120px;">';
+                html += '<div>添加时间</div>';
+                html += '<div>' + item.created_at + '</div>';
+                html += '</small>';
+                html += '</div>';
+                html += '</div>';
+            });
+            html += '</div>';
+        } else {
+            html = '<div class="text-center text-muted py-4"><i class="bi bi-inbox fs-1"></i><p class="mt-2">暂无好友</p></div>';
+        }
+    } else if (type === 'operations') {
+        var operations = data.operations;
+        if (operations && operations.length > 0) {
+            html = '<div class="list-group">';
+            operations.forEach(function(item) {
+                var iconClass = item.icon || 'bi-clock';
+                var iconBgClass = 'bg-' + (item.color || 'primary');
+                html += '<div class="list-group-item">';
+                html += '<div class="d-flex align-items-start">';
+                html += '<div class="' + iconBgClass + ' text-white d-flex align-items-center justify-content-center" style="width:40px;height:40px;border-radius:50%;flex-shrink:0;"><i class="bi ' + iconClass + '"></i></div>';
+                html += '<div class="ms-3 flex-grow-1">';
+                html += '<div class="d-flex justify-content-between align-items-start">';
+                html += '<div>';
+                html += '<span class="fw-bold">' + item.title + '</span>';
+                if (item.module) {
+                    html += '<span class="badge bg-light text-dark ms-2">' + item.module + '</span>';
+                }
+                html += '</div>';
+                html += '<small class="text-muted" style="white-space:nowrap;">' + item.time + '</small>';
+                html += '</div>';
+                if (item.description) {
+                    html += '<div class="text-muted small mt-1">' + item.description + '</div>';
+                }
+                if (item.ip) {
+                    html += '<small class="text-muted d-block mt-1"><i class="bi bi-geo-alt me-1"></i>IP: ' + item.ip + '</small>';
+                }
+                html += '</div>';
+                html += '</div>';
+                html += '</div>';
+            });
+            html += '</div>';
+        } else {
+            html = '<div class="text-center text-muted py-4"><i class="bi bi-inbox fs-1"></i><p class="mt-2">暂无操作记录</p></div>';
+        }
+    }
+    
+    document.getElementById('dataContent').innerHTML = html;
+    
+    // 渲染分页
+    renderDataPagination(pagination);
+}
+
+function renderDataPagination(pagination) {
+    if (!pagination || pagination.total_pages <= 1) {
+        document.getElementById('dataPagination').innerHTML = '';
+        return;
+    }
+    
+    var html = '<nav class="mt-3"><ul class="pagination justify-content-center flex-wrap pagination-sm">';
+    
+    // 上一页
+    if (pagination.has_prev) {
+        html += '<li class="page-item"><a class="page-link" href="javascript:void(0)" onclick="goToDataPage(' + (pagination.current_page - 1) + ')">上一页</a></li>';
+    } else {
+        html += '<li class="page-item disabled"><span class="page-link">上一页</span></li>';
+    }
+    
+    // 页码
+    if (pagination.current_page > 1) {
+        html += '<li class="page-item"><a class="page-link" href="javascript:void(0)" onclick="goToDataPage(1)">1</a></li>';
+        if (pagination.current_page > 2) {
+            html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+        }
+    }
+    
+    html += '<li class="page-item active"><span class="page-link">' + pagination.current_page + '</span></li>';
+    
+    if (pagination.current_page < pagination.total_pages) {
+        if (pagination.current_page < pagination.total_pages - 1) {
+            html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+        }
+        html += '<li class="page-item"><a class="page-link" href="javascript:void(0)" onclick="goToDataPage(' + pagination.total_pages + ')">' + pagination.total_pages + '</a></li>';
+    }
+    
+    // 下一页
+    if (pagination.has_next) {
+        html += '<li class="page-item"><a class="page-link" href="javascript:void(0)" onclick="goToDataPage(' + (pagination.current_page + 1) + ')">下一页</a></li>';
+    } else {
+        html += '<li class="page-item disabled"><span class="page-link">下一页</span></li>';
+    }
+    
+    // 跳转
+    html += '<li class="page-item"><div class="input-group input-group-sm" style="width: 100px;"><input type="number" class="form-control form-control-sm" id="gotoDataPageInput" min="1" max="' + pagination.total_pages + '" placeholder="页码" style="width: 50px;"><button class="btn btn-outline-primary" type="button" onclick="gotoDataPage(' + pagination.total_pages + ')">跳转</button></div></li>';
+    
+    html += '</ul><p class="text-center text-muted small mb-0">共 ' + pagination.total + ' 条记录，第 ' + pagination.current_page + '/' + pagination.total_pages + ' 页</p></nav>';
+    
+    document.getElementById('dataPagination').innerHTML = html;
+}
+
+function goToDataPage(page) {
+    currentDataPage = page;
+    loadDataWithFilters();
+}
+
+function gotoDataPage(maxPage) {
+    var page = parseInt(document.getElementById('gotoDataPageInput').value);
+    if (page >= 1 && page <= maxPage) {
+        goToDataPage(page);
+    } else {
+        alert('请输入有效的页码（1-' + maxPage + '）');
+    }
+}
+
+function formatMoney(amount) {
+    return parseFloat(amount).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function loadChatRecords(chatWith) {
+    chatWithUserId = chatWith || 0;
+    var url = '/admin/users/getChatRecords?id=' + currentUserId;
+    if (chatWithUserId > 0) {
+        url += '&chat_with=' + chatWithUserId;
+    }
+    
+    fetch(url)
+        .then(r => r.json())
+        .then(data => {
+            if (data.code === 200) {
+                var messages = data.data.messages;
+                var chatUsers = data.data.chat_users;
+                var container = document.getElementById('chatRecordsArea');
+                var selectEl = document.getElementById('chatUserSelect');
+                
+                if (chatUsers && chatUsers.length > 0) {
+                    var selectHtml = '<option value="">全部聊天记录</option>';
+                    chatUsers.forEach(function(user) {
+                        var displayName = user.chat_user_name || user.chat_username || ('ID: ' + user.chat_user_id);
+                        var selected = user.chat_user_id == chatWithUserId ? ' selected' : '';
+                        selectHtml += '<option value="' + user.chat_user_id + '"' + selected + '>' + displayName + '</option>';
+                    });
+                    selectEl.innerHTML = selectHtml;
+                } else {
+                    selectEl.innerHTML = '<option value="">暂无聊天对象</option>';
+                }
+                
+                if (messages && messages.length > 0) {
+                    var html = '<div class="chat-records" style="max-height:400px;overflow-y:auto;">';
+                    
+                    messages.forEach(function(msg) {
+                        var isSent = msg.from_user_id == currentUserId;
+                        html += '<div class="chat-item ' + (isSent ? 'sent' : 'received') + '">';
+                        
+                        if (msg.message_type === 'image') {
+                            html += '<div class="chat-content"><img src="' + msg.content + '" style="max-width:150px;cursor:pointer;" onclick="window.open(this.src)"></div>';
+                        } else {
+                            html += '<div class="chat-content">' + escapeHtml(msg.content) + '</div>';
+                        }
+                        
+                        html += '<div class="chat-time">' + msg.created_at + '</div>';
+                        html += '</div>';
+                    });
+                    
+                    html += '</div>';
+                    container.innerHTML = html;
+                    
+                    var chatDiv = container.querySelector('.chat-records');
+                    if (chatDiv) {
+                        chatDiv.scrollTop = chatDiv.scrollHeight;
+                    }
+                } else {
+                    if (chatWithUserId > 0) {
+                        container.innerHTML = '<div class="text-center text-muted py-4"><i class="bi bi-inbox fs-1"></i><p class="mt-2">与该用户暂无聊天记录</p></div>';
+                    } else {
+                        container.innerHTML = '<div class="text-center text-muted py-4"><i class="bi bi-inbox fs-1"></i><p class="mt-2">暂无聊天记录</p></div>';
+                    }
+                }
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            document.getElementById('chatRecordsArea').innerHTML = '<div class="text-center text-danger py-4"><i class="bi bi-exclamation-circle fs-1"></i><p class="mt-2">加载失败</p></div>';
+        });
+}
+
+function onChatUserChange() {
+    var selectEl = document.getElementById('chatUserSelect');
+    var selectedUserId = parseInt(selectEl.value) || 0;
+    loadChatRecords(selectedUserId);
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+</script>
+<style>
+.chat-records {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.chat-item {
+    max-width: 80%;
+    padding: 8px 12px;
+    border-radius: 12px;
+    margin-bottom: 5px;
+}
+.chat-item.sent {
+    align-self: flex-end;
+    background: #0d6efd;
+    color: white;
+}
+.chat-item.received {
+    align-self: flex-start;
+    background: #f8f9fa;
+}
+.chat-content {
+    word-break: break-word;
+}
+.chat-time {
+    font-size: 11px;
+    opacity: 0.7;
+    margin-top: 4px;
+}
+</style>
+{/block}

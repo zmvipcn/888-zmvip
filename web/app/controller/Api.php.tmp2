@@ -1,0 +1,105 @@
+    public function getMyInvestFunds()
+    {
+        if (!$this->isLoggedIn()) {
+            return $this->jsonError('请先登录', 401);
+        }
+        
+        $userId = $this->getUserId();
+        
+        // 查询当前用户发起的转账，按经理(to_user_id)分组
+        $managerIds = Db::table('transfers')
+            ->where('from_user_id', $userId)
+            ->where('confirmed', 1)
+            ->group('to_user_id')
+            ->column('to_user_id');
+
+        $investRecords = [];
+        
+        if (!empty($managerIds)) {
+            foreach ($managerIds as $managerId) {
+                $manager = Db::table('users')->where('id', $managerId)->field('id, username, real_name')->find();
+                if ($manager) {
+                    $profitSharing = Db::table('profit_sharing')
+                        ->where('manager_id', $managerId)
+                        ->where('investor_id', $userId)
+                        ->where('status', 'active')
+                        ->find();
+                    $shareRatio = $profitSharing ? floatval($profitSharing['share_ratio']) / 100 : 1;
+                    $startDate = $profitSharing ? $profitSharing['start_date'] : '1970-01-01';
+                    
+                    $amountIn = Db::table('transfers')
+                        ->where('from_user_id', $userId)
+                        ->where('to_user_id', $managerId)
+                        ->where('confirmed', 1)
+                        ->where('transfer_type', 'in')
+                        ->where('transfer_date', '>=', $startDate)
+                        ->sum('amount');
+
+                    $amountOut = Db::table('transfers')
+                        ->where('from_user_id', $userId)
+                        ->where('to_user_id', $managerId)
+                        ->where('confirmed', 1)
+                        ->where('transfer_type', 'out')
+                        ->where('transfer_date', '>=', $startDate)
+                        ->sum('amount');
+
+                    $sharesIn = Db::table('transfers')
+                        ->where('from_user_id', $userId)
+                        ->where('to_user_id', $managerId)
+                        ->where('confirmed', 1)
+                        ->where('transfer_type', 'in')
+                        ->where('transfer_date', '>=', $startDate)
+                        ->sum('shares');
+
+                    $sharesOut = Db::table('transfers')
+                        ->where('from_user_id', $userId)
+                        ->where('to_user_id', $managerId)
+                        ->where('confirmed', 1)
+                        ->where('transfer_type', 'out')
+                        ->where('transfer_date', '>=', $startDate)
+                        ->sum('shares');
+
+                    $principal = floatval($amountIn) - floatval($amountOut);
+                    $shares = floatval($sharesIn) - floatval($sharesOut);
+                    
+                    $assetRecords = $this->getInvestorAssetRecords($managerId, $userId, $startDate, $shares, $shareRatio, $principal);
+                    
+                    if (!empty($assetRecords)) {
+                        $latestAsset = $assetRecords[0];
+                        $investRecords[] = [
+                            'manager_id' => $managerId,
+                            'real_name' => $manager['real_name'],
+                            'username' => $manager['username'],
+                            'principal' => $latestAsset['principal'],
+                            'shares' => $latestAsset['shares'],
+                            'total_asset' => $latestAsset['total_asset'],
+                            'profit' => $latestAsset['total_asset'] - $latestAsset['principal']
+                        ];
+                    } else {
+                        $latestNetValue = Db::table('net_values')
+                            ->where('user_id', $managerId)
+                            ->order('value_date', 'desc')
+                            ->find();
+                        $currentNetValue = $latestNetValue ? floatval($latestNetValue['net_value']) : 1;
+                        
+                        $totalAsset = $shares * $currentNetValue;
+                        $fundProfit = $totalAsset - $principal;
+                        $investorProfit = $fundProfit * $shareRatio;
+                        $investorTotalAsset = $principal + $investorProfit;
+                        
+                        $investRecords[] = [
+                            'manager_id' => $managerId,
+                            'real_name' => $manager['real_name'],
+                            'username' => $manager['username'],
+                            'principal' => $principal,
+                            'shares' => $shares,
+                            'total_asset' => $investorTotalAsset,
+                            'profit' => $investorProfit
+                        ];
+                    }
+                }
+            }
+        }
+        
+        return $this->jsonSuccess($investRecords);
+    }

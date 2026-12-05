@@ -1,0 +1,291 @@
+{extend name="public/layout" /}
+{block name="content"}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="mb-0"><i class="bi bi-chat-dots me-2"></i>反馈详情</h4>
+    <a href="/feedback" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i>返回列表
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">{$feedback.title}</h5>
+                <div>
+                    {if $feedback['status'] == 'pending'}
+                    <span class="badge bg-warning">待处理</span>
+                    {elseif $feedback['status'] == 'processing'}
+                    <span class="badge bg-info">处理中</span>
+                    {elseif $feedback['status'] == 'resolved'}
+                    <span class="badge bg-success">已解决</span>
+                    {else}
+                    <span class="badge bg-secondary">已关闭</span>
+                    {/if}
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <span class="me-3">
+                        <strong>类型：</strong>
+                        {if $feedback['type'] == 'bug'}
+                        <span class="badge bg-danger">Bug反馈</span>
+                        {elseif $feedback['type'] == 'suggestion'}
+                        <span class="badge bg-primary">功能建议</span>
+                        {elseif $feedback['type'] == 'question'}
+                        <span class="badge bg-info">问题咨询</span>
+                        {else}
+                        <span class="badge bg-secondary">其他</span>
+                        {/if}
+                    </span>
+                    <span class="me-3">
+                        <strong>提交时间：</strong>{$feedback.created_at}
+                    </span>
+                </div>
+                <hr>
+                <div class="mb-4">
+                    <h6>问题描述</h6>
+                    <p class="text-muted" style="white-space: pre-wrap;">{$feedback.content}</p>
+                </div>
+                
+                {if condition="$feedback['admin_reply']"}
+                <hr>
+                <div class="bg-light p-3 rounded">
+                    <h6><i class="bi bi-reply me-1"></i>管理员回复</h6>
+                    <p class="mb-2" style="white-space: pre-wrap;">{$feedback.admin_reply}</p>
+                    <small class="text-muted">回复时间：{$feedback.replied_at}</small>
+                </div>
+                {/if}
+            </div>
+        </div>
+        
+        {if $isAdmin}
+        <div class="card mb-4">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="bi bi-reply me-1"></i>管理员操作</h6>
+            </div>
+            <div class="card-body">
+                <form id="replyForm">
+                    <input type="hidden" name="id" value="{$feedback.id}">
+                    <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                    <div class="mb-3">
+                        <label class="form-label">回复内容</label>
+                        <textarea class="form-control" name="reply" rows="4" placeholder="请输入回复内容...">{$feedback.admin_reply|default=''}</textarea>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">更新状态</label>
+                            <select class="form-select" name="status" id="statusSelect">
+                                <option value="pending" {if $feedback['status'] == 'pending'}selected{/if}>待处理</option>
+                                <option value="processing" {if $feedback['status'] == 'processing'}selected{/if}>处理中</option>
+                                <option value="resolved" {if $feedback['status'] == 'resolved'}selected{/if}>已解决</option>
+                                <option value="closed" {if $feedback['status'] == 'closed'}selected{/if}>已关闭</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 d-flex align-items-end">
+                            <button type="submit" class="btn btn-primary me-2">
+                                <i class="bi bi-send me-1"></i>提交回复
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" id="updateStatusBtn">
+                                <i class="bi bi-arrow-repeat me-1"></i>仅更新状态
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+        {/if}
+    </div>
+    
+    <div class="col-lg-4">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h6 class="mb-0">反馈信息</h6>
+            </div>
+            <div class="card-body">
+                <p><strong>提交人：</strong>{$feedback.real_name|default=$feedback['username']}</p>
+                <p><strong>提交时间：</strong>{$feedback.created_at}</p>
+                {if condition="$feedback['status'] != 'pending'"}
+                <p><strong>处理时间：</strong>{$feedback.replied_at|default='-'}</p>
+                {/if}
+                {if $isAdmin}
+                <p><strong>反馈ID：</strong>{$feedback.id}</p>
+                <p><strong>用户ID：</strong>{$feedback.user_id}</p>
+                {/if}
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">操作</h6>
+            </div>
+            <div class="card-body">
+                {if !$isAdmin}
+                <div class="d-grid gap-2">
+                    {if $feedback['status'] != 'closed'}
+                    <button type="button" class="btn btn-outline-warning" id="closeBtn">
+                        <i class="bi bi-x-circle me-1"></i>关闭反馈
+                    </button>
+                    {/if}
+                    <button type="button" class="btn btn-outline-danger" id="deleteBtn">
+                        <i class="bi bi-trash me-1"></i>删除反馈
+                    </button>
+                </div>
+                {else}
+                <div class="d-grid gap-2">
+                    <button type="button" class="btn btn-outline-danger" id="deleteBtn">
+                        <i class="bi bi-trash me-1"></i>删除反馈
+                    </button>
+                </div>
+                {/if}
+            </div>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+var feedbackId = {$feedback.id};
+var csrfToken = '{$csrf_token}';
+var isAdmin = {:$isAdmin ? 'true' : 'false'};
+
+document.addEventListener('DOMContentLoaded', function() {
+    var replyForm = document.getElementById('replyForm');
+    var closeBtn = document.getElementById('closeBtn');
+    var deleteBtn = document.getElementById('deleteBtn');
+    var updateStatusBtn = document.getElementById('updateStatusBtn');
+    
+    if (replyForm) {
+        replyForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            var formData = new FormData(this);
+            
+            fetch('/feedback/reply', {
+                method: 'POST',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: formData
+            })
+            .then(function(response) {
+                return response.json();
+            })
+            .then(function(data) {
+                if (data.code === 200) {
+                    alert(data.msg);
+                    location.reload();
+                } else {
+                    alert(data.msg || '操作失败');
+                }
+            })
+            .catch(function(error) {
+                alert('操作失败，请稍后重试');
+            });
+        });
+    }
+    
+    if (updateStatusBtn) {
+        updateStatusBtn.addEventListener('click', function() {
+            var status = document.getElementById('statusSelect').value;
+            
+            var formData = new FormData();
+            formData.append('id', feedbackId);
+            formData.append('status', status);
+            formData.append('csrf_token', csrfToken);
+            
+            fetch('/feedback/updateStatus', {
+                method: 'POST',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: formData
+            })
+            .then(function(response) {
+                return response.json();
+            })
+            .then(function(data) {
+                if (data.code === 200) {
+                    alert(data.msg);
+                    location.reload();
+                } else {
+                    alert(data.msg || '操作失败');
+                }
+            })
+            .catch(function(error) {
+                alert('操作失败，请稍后重试');
+            });
+        });
+    }
+    
+    if (closeBtn) {
+        closeBtn.addEventListener('click', function() {
+            if (!confirm('确定要关闭此反馈吗？关闭后将无法重新打开。')) {
+                return;
+            }
+            
+            var formData = new FormData();
+            formData.append('id', feedbackId);
+            formData.append('csrf_token', csrfToken);
+            
+            fetch('/feedback/close', {
+                method: 'POST',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: formData
+            })
+            .then(function(response) {
+                return response.json();
+            })
+            .then(function(data) {
+                if (data.code === 200) {
+                    alert(data.msg);
+                    location.href = '/feedback';
+                } else {
+                    alert(data.msg || '操作失败');
+                }
+            })
+            .catch(function(error) {
+                alert('操作失败，请稍后重试');
+            });
+        });
+    }
+    
+    if (deleteBtn) {
+        deleteBtn.addEventListener('click', function() {
+            if (!confirm('确定要删除此反馈吗？删除后无法恢复。')) {
+                return;
+            }
+            
+            var formData = new FormData();
+            formData.append('id', feedbackId);
+            formData.append('csrf_token', csrfToken);
+            
+            fetch('/feedback/delete', {
+                method: 'POST',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: formData
+            })
+            .then(function(response) {
+                return response.json();
+            })
+            .then(function(data) {
+                if (data.code === 200) {
+                    alert(data.msg);
+                    location.href = '/feedback';
+                } else {
+                    alert(data.msg || '删除失败');
+                }
+            })
+            .catch(function(error) {
+                alert('操作失败，请稍后重试');
+            });
+        });
+    }
+});
+</script>
+{/block}

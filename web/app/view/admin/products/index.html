@@ -1,0 +1,197 @@
+{extend name="public/admin_layout" /}
+
+{block name="content"}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-box-seam"></i> A类产品（分摊盈亏）</h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th style="width:60px">序号</th>
+                                <th>名称</th>
+                                <th>分红方式</th>
+                                <th>比例/费率</th>
+                                <th>状态</th>
+                                <th>备注</th>
+                                <th style="width:80px">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {volist name="aProducts" id="p" key="k"}
+                            <tr>
+                                <td>{$k}</td>
+                                <td><strong>{$p.name}</strong></td>
+                                <td><span class="badge bg-info">{$p.dividend_method}</span></td>
+                                <td>{$p.dividend_ratio}%</td>
+                                <td>
+                                    {if condition="$p.status == 1"}
+                                    <span class="badge bg-success">启用</span>
+                                    {else}
+                                    <span class="badge bg-secondary">禁用</span>
+                                    {/if}
+                                </td>
+                                <td>{$p.remark|default='-'}</td>
+                                <td>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editModal{$p.id}">
+                                        <i class="bi bi-pencil"></i> 修改
+                                    </button>
+
+                                    <div class="modal fade" id="editModal{$p.id}" tabindex="-1">
+                                        <div class="modal-dialog modal-sm">
+                                            <form method="post">
+                                                <input type="hidden" name="action" value="update_product">
+                                                <input type="hidden" name="id" value="{$p.id}">
+                                                <div class="modal-content">
+                                                    <div class="modal-header">
+                                                        <h6 class="modal-title">修改产品 - {$p.name}</h6>
+                                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                    </div>
+                                                    <div class="modal-body">
+                                                        <div class="mb-2">
+                                                            <label class="form-label small">产品名称</label>
+                                                            <input type="text" class="form-control form-control-sm" name="name" value="{$p.name}" required>
+                                                        </div>
+                                                        <div class="mb-2">
+                                                            <label class="form-label small">分红方式</label>
+                                                            <select class="form-select form-select-sm" name="dividend_method">
+                                                                <option value="分摊盈亏" {if condition="$p.dividend_method=='分摊盈亏'"}selected{/if}>分摊盈亏</option>
+                                                                <option value="手续费" {if condition="$p.dividend_method=='手续费'"}selected{/if}>手续费</option>
+                                                            </select>
+                                                        </div>
+                                                        <div class="mb-2">
+                                                            <label class="form-label small">比例/费率(%)</label>
+                                                            <input type="number" step="0.01" class="form-control form-control-sm" name="dividend_ratio" value="{$p.dividend_ratio}">
+                                                        </div>
+                                                        <div class="mb-2">
+                                                            <label class="form-label small">状态</label>
+                                                            <select class="form-select form-select-sm" name="status">
+                                                                <option value="1" {if condition="$p.status==1"}selected{/if}>启用</option>
+                                                                <option value="0" {if condition="$p.status==0"}selected{/if}>禁用</option>
+                                                            </select>
+                                                        </div>
+                                                        <div class="mb-2">
+                                                            <label class="form-label small">备注</label>
+                                                            <input type="text" class="form-control form-control-sm" name="remark" value="{$p.remark|default=''}">
+                                                        </div>
+                                                    </div>
+                                                    <div class="modal-footer">
+                                                        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">取消</button>
+                                                        <button type="submit" class="btn btn-sm btn-primary">保存</button>
+                                                    </div>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            {/volist}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-percent"></i> B类产品（手续费）</h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th style="width:60px">序号</th>
+                                <th>名称</th>
+                                <th>分红方式</th>
+                                <th>比例/费率</th>
+                                <th>状态</th>
+                                <th>备注</th>
+                                <th style="width:80px">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {volist name="bProducts" id="p" key="k"}
+                            <tr>
+                                <td>{$k}</td>
+                                <td><strong>{$p.name}</strong></td>
+                                <td><span class="badge bg-warning text-dark">{$p.dividend_method}</span></td>
+                                <td>{$p.dividend_ratio}%</td>
+                                <td>
+                                    {if condition="$p.status == 1"}
+                                    <span class="badge bg-success">启用</span>
+                                    {else}
+                                    <span class="badge bg-secondary">禁用</span>
+                                    {/if}
+                                </td>
+                                <td>{$p.remark|default='-'}</td>
+                                <td>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editBModal{$p.id}">
+                                        <i class="bi bi-pencil"></i> 修改
+                                    </button>
+
+                                    <div class="modal fade" id="editBModal{$p.id}" tabindex="-1">
+                                        <div class="modal-dialog modal-sm">
+                                            <form method="post">
+                                                <input type="hidden" name="action" value="update_product">
+                                                <input type="hidden" name="id" value="{$p.id}">
+                                                <div class="modal-content">
+                                                    <div class="modal-header">
+                                                        <h6 class="modal-title">修改产品 - {$p.name}</h6>
+                                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                    </div>
+                                                    <div class="modal-body">
+                                                        <div class="mb-2">
+                                                            <label class="form-label small">产品名称</label>
+                                                            <input type="text" class="form-control form-control-sm" name="name" value="{$p.name}" required>
+                                                        </div>
+                                                        <div class="mb-2">
+                                                            <label class="form-label small">分红方式</label>
+                                                            <select class="form-select form-select-sm" name="dividend_method">
+                                                                <option value="分摊盈亏" {if condition="$p.dividend_method=='分摊盈亏'"}selected{/if}>分摊盈亏</option>
+                                                                <option value="手续费" {if condition="$p.dividend_method=='手续费'"}selected{/if}>手续费</option>
+                                                            </select>
+                                                        </div>
+                                                        <div class="mb-2">
+                                                            <label class="form-label small">比例/费率(%)</label>
+                                                            <input type="number" step="0.01" class="form-control form-control-sm" name="dividend_ratio" value="{$p.dividend_ratio}">
+                                                        </div>
+                                                        <div class="mb-2">
+                                                            <label class="form-label small">状态</label>
+                                                            <select class="form-select form-select-sm" name="status">
+                                                                <option value="1" {if condition="$p.status==1"}selected{/if}>启用</option>
+                                                                <option value="0" {if condition="$p.status==0"}selected{/if}>禁用</option>
+                                                            </select>
+                                                        </div>
+                                                        <div class="mb-2">
+                                                            <label class="form-label small">备注</label>
+                                                            <input type="text" class="form-control form-control-sm" name="remark" value="{$p.remark|default=''}">
+                                                        </div>
+                                                    </div>
+                                                    <div class="modal-footer">
+                                                        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">取消</button>
+                                                        <button type="submit" class="btn btn-sm btn-primary">保存</button>
+                                                    </div>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            {/volist}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}

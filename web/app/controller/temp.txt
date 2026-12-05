@@ -1,0 +1,28 @@
+        // 获取最新两条资产记录
+        $assets = \think\facade\Db::table('daily_assets')
+            -&gt;where('user_id', $userId)
+            -&gt;order('asset_date', 'asc')
+            -&gt;select()
+            -&gt;toArray();
+        
+        $myDailyReturn = 0;
+        if (count($assets) &gt;= 2) {
+            $latest = end($assets);
+            $prev = $assets[count($assets) - 2];
+            
+            // 获取最新一天的转账净额
+            $transferNetAmount = 0;
+            $transferStats = \think\facade\Db::table('transfers')
+                -&gt;where('from_user_id', $userId)
+                -&gt;where('confirmed', 1)
+                -&gt;where('transfer_date', $latest['asset_date'])
+                -&gt;field('SUM(CASE WHEN transfer_type = "in" THEN amount ELSE -amount END) as net_amount')
+                -&gt;find();
+            if ($transferStats &amp;&amp; $transferStats['net_amount']) {
+                $transferNetAmount = floatval($transferStats['net_amount']);
+            }
+            
+            if ($prev['total_asset'] &gt; 0) {
+                $myDailyReturn = (($latest['total_asset'] - $prev['total_asset'] - $transferNetAmount) / $prev['total_asset']) * 100;
+            }
+        }

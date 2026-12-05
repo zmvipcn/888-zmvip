@@ -1,0 +1,272 @@
+{extend name="public/layout" /}
+
+{block name="content"}
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="mb-0"><i class="bi bi-journal-text me-2"></i>炒股笔记</h4>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="btnDraftBox">
+                <i class="bi bi-archive me-1"></i>草稿箱
+                {if $draftCount > 0}
+                <span class="badge bg-danger ms-1">{$draftCount}</span>
+                {/if}
+            </button>
+            <a href="/trading-notes?action=add" class="btn btn-sm btn-primary">
+                <i class="bi bi-plus-lg me-1"></i>添加笔记
+            </a>
+        </div>
+    </div>
+
+    <form method="get" action="{:url('trading_notes/index')}" class="card shadow-sm mb-3">
+        <div class="card-body py-2">
+            <div class="row g-2 align-items-center">
+                <div class="col-md-3">
+                    <input type="text" class="form-control form-control-sm" name="keyword" value="{$keyword}" placeholder="搜索标题/内容/股票代码...">
+                </div>
+                <div class="col-md-2">
+                    <select class="form-select form-select-sm" name="stock_code">
+                        <option value="">全部股票</option>
+                        {if $filterStockCode}
+                        <option value="{$filterStockCode}" selected>{$filterStockCode}</option>
+                        {/if}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <select class="form-select form-select-sm" name="tag">
+                        <option value="">全部标签</option>
+                        {foreach name="myTags" item="t"}
+                        <option value="{$t}" {if $filterTag == $t}selected{/if}>{$t}</option>
+                        {/foreach}
+                    </select>
+                </div>
+                <div class="col-md-auto">
+                    <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-search me-1"></i>筛选</button>
+                </div>
+                <div class="col-md-auto">
+                    <a href="{:url('trading_notes/index')}" class="btn btn-sm btn-outline-secondary">重置</a>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    <div id="notesListArea">
+        {if $isEmpty}
+        <div class="card shadow-sm text-center py-5">
+            <i class="bi bi-journal-x fs-1 d-block mb-2 text-muted"></i>
+            <p class="text-muted">暂无笔记记录，点击上方"添加笔记"开始记录吧！</p>
+            <a href="/trading-notes?action=add" class="btn btn-sm btn-primary mt-2">添加第一篇笔记</a>
+        </div>
+        {else}
+        <div class="row g-3">
+            {foreach name="notes" item="row"}
+            <div class="col-md-6 col-lg-4">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header py-2 px-3 d-flex justify-content-between align-items-center bg-light">
+                        <div>
+                            {if $row.stock_code}
+                            <span class="badge bg-info text-white me-1">{$row.stock_code}</span>{/if}
+                            <strong>{$row.stock_name|default=''}</strong>
+                        </div>
+                        <small class="text-muted">{$row.created_at_short|default=''}</small>
+                    </div>
+                    <div class="card-body">
+                        <h6 class="fw-bold mb-2">{$row.title|default='(无标题)'}</h6>
+                        <p class="text-muted small mb-2">{$row.content_preview|default=''}...</p>
+                        {if $row.tags_html}
+                        <div class="mb-2">
+                            {$row.tags_html|raw}
+                        </div>
+                        {/if}
+                    </div>
+                    <div class="card-footer py-2 px-3 bg-transparent d-flex justify-content-end gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-primary btn-edit-note" data-id="{$row.id}">
+                            <i class="bi bi-pencil me-1"></i>修改
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-info btn-view-note" data-id="{$row.id}">
+                            <i class="bi bi-eye me-1"></i>查看
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger btn-del-note" data-id="{$row.id}">
+                            <i class="bi bi-trash me-1"></i>删除
+                        </button>
+                    </div>
+                </div>
+            </div>
+            {/foreach}
+        </div>
+
+        {if $pageRender != ''}
+        <div class="mt-3 text-center">{$pageRender|raw}</div>
+        {/if}
+        {/if}
+    </div>
+</div>
+
+<div class="modal fade" id="draftModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header bg-warning">
+                <h5 class="modal-title"><i class="bi bi-archive me-2"></i>草稿箱</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="draftListBody">
+                <div class="text-center py-4"><div class="spinner-border spinner-border-sm"></div><br><small>加载中...</small></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="viewNoteModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="viewNoteTitle">笔记详情</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="viewNoteBody"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="tagModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="bi bi-tag me-2"></i>我的标签（最多10个）</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="input-group mb-3">
+                    <input type="text" class="form-control" id="newTagName" placeholder="输入新标签名称..." maxlength="15">
+                    <button class="btn btn-success" id="btnAddTagBtn"><i class="bi bi-plus"></i> 添加</button>
+                </div>
+                <div id="myTagsList"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>.note-card .card-footer{border-top:1px solid #eee}.form-control-sm,.form-select-sm{font-size:13px}</style>
+
+<script>
+document.getElementById('btnDraftBox').addEventListener('click', function() {
+    var m = new bootstrap.Modal(document.getElementById('draftModal'));
+    m.show();
+    loadDrafts();
+});
+
+function loadDrafts() {
+    fetch('/trading-notes?action=getDraftList')
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            var body = document.getElementById('draftListBody');
+            if (data.code !== 200 || !data.data || data.data.length === 0) {
+                body.innerHTML = '<div class="text-center py-4 text-muted"><i class="bi bi-inbox fs-1 d-block mb-2"></i><p>暂无草稿</p></div>';
+                return;
+            }
+            var html = '';
+            data.data.forEach(function(d) {
+                html += '<div class="d-flex justify-content-between align-items-start border-bottom pb-2 mb-2">';
+                html += '<div>';
+                html += '<strong>' + d.title_display + '</strong>';
+                if (d.stock_code) html += ' <span class="badge bg-info text-white">' + d.stock_code + '</span>';
+                html += '<br><small class="text-muted">' + d.content_preview + '...</small>';
+                html += '<br><small class="text-secondary">' + d.created_at + '</small>';
+                html += '</div>';
+                html += '<a href="/trading-notes?action=add&draft_edit=' + d.id + '" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i> 编辑</a>';
+                html += '</div>';
+            });
+            body.innerHTML = html;
+        });
+}
+
+document.querySelectorAll('.btn-edit-note').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+        var id = this.getAttribute('data-id');
+        location.href = '/trading-notes?action=add&edit_id=' + id;
+    });
+});
+
+document.querySelectorAll('.btn-view-note').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+        var id = this.getAttribute('data-id');
+        fetch('/api/trading-notes/get?id=' + id)
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.code === 200 && data.data) {
+                    var n = data.data;
+                    document.getElementById('viewNoteTitle').innerHTML = n.title + (n.stock_code ? ' <span class="badge bg-info text-white ms-1">' + n.stock_code + '</span>' : '');
+                    var body = '';
+                    if (n.stock_name) body += '<p class="text-muted small mb-0">股票：' + n.stock_name + '</p>';
+                    if (n.tags) body += '<div class="mb-2">' + n.tags.split(',').map(function(t){return '<span class="badge bg-light text-dark me-1">'+t+'</span>';}).join('') + '</div>';
+                    body += '<div style="line-height:1.8;">' + n.content + '</div>';
+                    body += '<hr><small class="text-muted">创建于 ' + n.created_at + '</small>';
+                    document.getElementById('viewNoteBody').innerHTML = body;
+                    new bootstrap.Modal(document.getElementById('viewNoteModal')).show();
+                }
+            });
+    });
+});
+
+document.querySelectorAll('.btn-del-note').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+        var id = this.getAttribute('data-id');
+        if (!confirm('确定要删除这条笔记吗？')) return;
+        var fd = new FormData(); fd.append('id', id);
+        fetch('/trading-notes?action=deleteNote', { method:'POST', body:fd })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                alert(data.message || '操作完成');
+                location.reload();
+            });
+    });
+});
+
+document.getElementById('btnAddTagBtn').addEventListener('click', function() {
+    var name = document.getElementById('newTagName').value.trim();
+    if (!name) { alert('请输入标签名称'); return; }
+    var fd = new FormData(); fd.append('tag_name', name);
+    fetch('/trading-notes?action=addTag', { method:'POST', body:fd })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            alert(data.message);
+            if (data.code === 200) {
+                document.getElementById('newTagName').value = '';
+                loadMyTags();
+            }
+        });
+});
+
+function loadMyTags() {
+    fetch('/trading-notes?action=getMyTags')
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            var container = document.getElementById('myTagsList');
+            if (!container) return;
+            if (data.code !== 200) { container.innerHTML = '<p class="text-danger">加载失败</p>'; return; }
+            if (data.data.length === 0) { container.innerHTML = '<p class="text-muted text-center py-3">暂无标签，请添加</p>'; return; }
+            var html = '<div class="list-group">';
+            data.data.forEach(function(t) {
+                html += '<div class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">';
+                html += '<span><i class="bi bi-tag-fill text-success me-1"></i>' + t.name + '</span>';
+                html += '<button type="button" class="btn btn-sm btn-outline-danger btn-sm btn-del-tag" data-id="' + t.id + '"><i class="bi bi-x"></i> 删除</button>';
+                html += '</div>';
+            });
+            html += '</div><div class="text-muted small mt-2 text-center">已使用 ' + data.total + '/10 个标签</div>';
+            container.innerHTML = html;
+
+            container.querySelectorAll('.btn-del-tag').forEach(function(b) {
+                b.addEventListener('click', function() {
+                    var tid = this.getAttribute('data-id');
+                    var fd = new FormData(); fd.append('tag_id', tid);
+                    fetch('/trading-notes?action=deleteTag', { method:'POST', body:fd })
+                        .then(function(r) { return r.json(); })
+                        .then(function(data) { alert(data.message); loadMyTags(); });
+                });
+            });
+        });
+}
+</script>
+{/block}

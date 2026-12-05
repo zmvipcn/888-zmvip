@@ -1,0 +1,182 @@
+{extend name="public/admin_layout" /}
+{block name="content"}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="mb-0"><i class="bi bi-graph-up me-2"></i>指数管理</h4>
+    <div>
+        <input type="hidden" name="csrf_token" value="{$csrf_token}">
+        <button type="button" id="fetchTodayBtn" class="btn btn-primary" onclick="fetchTodayIndices()">
+            <i class="bi bi-download me-1"></i>获取今日指数
+        </button>
+    </div>
+</div>
+
+{if condition="$success"}
+<div class="alert alert-success alert-dismissible fade show" role="alert">
+    <i class="bi bi-check-circle me-2"></i>{$success}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{/if}
+
+{if condition="$error"}
+<div class="alert alert-danger alert-dismissible fade show" role="alert">
+    <i class="bi bi-exclamation-circle me-2"></i>{$error}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{/if}
+
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="bi bi-list-ul"></i> 指数记录列表</h5>
+    </div>
+    <div class="card-body">
+        {if condition="!empty($indices)"}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th>日期</th>
+                        <th>上证指数</th>
+                        <th>上证涨跌幅</th>
+                        <th>深证指数</th>
+                        <th>深证涨跌幅</th>
+                        <th>创业板指数</th>
+                        <th>创业板涨跌幅</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {foreach name="indices" item="idx"}
+                    <tr>
+                        <td>{$idx.index_date}</td>
+                        <td>{$idx.shanghai_index|default='-'}</td>
+                        <td class="{if $idx['shanghai_change'] >= 0}text-danger{else}text-success{/if}">
+                            {if condition="isset($idx['shanghai_change']) && $idx['shanghai_change'] !== null"}
+                                {if $idx['shanghai_change'] >= 0}+{/if}{$idx.shanghai_change}%
+                            {else}
+                                -
+                            {/if}
+                        </td>
+                        <td>{$idx.shenzhen_index|default='-'}</td>
+                        <td class="{if $idx['shenzhen_change'] >= 0}text-danger{else}text-success{/if}">
+                            {if condition="isset($idx['shenzhen_change']) && $idx['shenzhen_change'] !== null"}
+                                {if $idx['shenzhen_change'] >= 0}+{/if}{$idx.shenzhen_change}%
+                            {else}
+                                -
+                            {/if}
+                        </td>
+                        <td>{$idx.chinext_index|default='-'}</td>
+                        <td class="{if $idx['chinext_change'] >= 0}text-danger{else}text-success{/if}">
+                            {if condition="isset($idx['chinext_change']) && $idx['chinext_change'] !== null"}
+                                {if $idx['chinext_change'] >= 0}+{/if}{$idx.chinext_change}%
+                            {else}
+                                -
+                            {/if}
+                        </td>
+                    </tr>
+                    {/foreach}
+                </tbody>
+            </table>
+        </div>
+        
+        {include file="public/pagination" /}
+        {else}
+        <div class="text-center text-muted py-5">
+            <i class="bi bi-inbox fs-1"></i>
+            <p class="mt-3">暂无指数记录</p>
+        </div>
+        {/if}
+    </div>
+</div>
+
+<div class="card mt-4">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="bi bi-clock"></i> 自动获取设置</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <h6>自动获取时间</h6>
+                <p class="text-muted">每天收盘后 <strong>15:02</strong> 自动获取当日指数数据</p>
+                <p class="text-muted">仅在工作日（周一至周五）执行</p>
+            </div>
+            <div class="col-md-6">
+                <h6>自动获取URL</h6>
+                <div class="input-group">
+                    <input type="text" class="form-control" id="autoFetchUrl" value="{:url('auto_fetch_indices/index', ['token' => 'your-secret-token-here'], false, true)}" readonly>
+                    <button class="btn btn-outline-secondary" type="button" onclick="copyAutoFetchUrl()">
+                        <i class="bi bi-clipboard"></i>
+                    </button>
+                </div>
+                <small class="text-muted">服务器定时任务调用此URL获取当日指数数据</small>
+            </div>
+        </div>
+
+        <div class="mt-3">
+            <h6>Crontab 配置示例</h6>
+            <pre class="bg-light p-3 rounded"><code># 每个交易日的15:02自动获取当天指数数据
+2 15 * * 1-5 curl -s "{:url('auto_fetch_indices/index', ['token' => 'your-secret-token-here'], false, true)}" > /dev/null 2>&1</code></pre>
+            <small class="text-muted">配置说明：2 15 * * 1-5 表示每周一到周五的15:02执行</small>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+function fetchTodayIndices() {
+    var btn = document.getElementById('fetchTodayBtn');
+    if (!btn) {
+        alert('找不到按钮');
+        return;
+    }
+    var originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>获取中...';
+
+    var csrfToken = document.querySelector('input[name="csrf_token"]');
+    if (!csrfToken) {
+        alert('找不到CSRF令牌');
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+        return;
+    }
+
+    fetch('/admin/indices/fetchToday', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: 'csrf_token=' + encodeURIComponent(csrfToken.value)
+    })
+    .then(function(r) {
+        if (!r.ok) {
+            throw new Error('网络请求失败: ' + r.status);
+        }
+        return r.json();
+    })
+    .then(function(data) {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+
+        if (data.success) {
+            alert(data.message);
+            location.reload();
+        } else {
+            alert(data.message || '获取失败');
+        }
+    })
+    .catch(function(err) {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+        alert('获取失败：' + err.message);
+    });
+}
+
+function copyAutoFetchUrl() {
+    var input = document.getElementById('autoFetchUrl');
+    input.select();
+    document.execCommand('copy');
+    alert('URL已复制到剪贴板');
+}
+</script>
+{/block}

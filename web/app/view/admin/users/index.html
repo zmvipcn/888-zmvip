@@ -1,0 +1,497 @@
+{extend name="public/admin_layout" /}
+{block name="content"}
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="bi bi-people"></i> 用户管理</h5>
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addUserModal">
+            <i class="bi bi-plus"></i> 添加用户
+        </button>
+    </div>
+    <div class="card-body">
+        <form method="get" class="mb-3">
+            <div class="input-group" style="max-width:400px">
+                <input type="text" class="form-control" name="search" value="{$searchTerm}" placeholder="搜索用户...">
+                <button type="submit" class="btn btn-outline-primary">
+                    <i class="bi bi-search"></i>
+                </button>
+            </div>
+        </form>
+        
+        {if condition="!empty($users)"}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>头像</th>
+                        <th>ID</th>
+                        <th>用户名</th>
+                        <th>姓名</th>
+                        <th>手机</th>
+                        <th>邮箱</th>
+                        <th>角色</th>
+                        <th>状态</th>
+                        <th>注册时间</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {foreach name="users" item="user"}
+                    <tr onclick="window.location.href='/admin/users/view/{$user.id}'" style="cursor:pointer;">
+                        <td>
+                            <div class="user-avatar" style="width:36px;height:36px;font-size:14px;">
+                                {if condition="!empty($user['avatar'])"}
+                                <img src="{$user.avatar}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
+                                {else}
+                                {$user.real_name|mb_substr=0,1,'utf-8'}
+                                {/if}
+                            </div>
+                        </td>
+                        <td>{$user.id}</td>
+                        <td>{$user.username}</td>
+                        <td>{$user.real_name}</td>
+                        <td>{$user.phone}</td>
+                        <td>{$user.email}</td>
+                        <td>
+                            {if condition="$user['id'] == 1000"}
+                            <span class="badge bg-dark">超级管理员</span>
+                            {else}
+                            <span class="badge {$user['role'] == 'admin' ? 'bg-danger' : 'bg-primary'}">
+                                {$user['role'] == 'admin' ? '管理员' : '用户'}
+                            </span>
+                            {/if}
+                        </td>
+                        <td>
+                            {if condition="$user['id'] == 1000"}
+                            <span class="badge bg-success">永久启用</span>
+                            {else}
+                            <span class="badge {$user['status'] ? 'bg-success' : 'bg-secondary'}">
+                                {$user['status'] ? '正常' : '禁用'}
+                            </span>
+                            {/if}
+                        </td>
+                        <td><small>{$user.created_at}</small></td>
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                <a href="/admin/users/view/{$user.id}" class="btn btn-outline-info" title="查看用户详情">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <button type="button" class="btn btn-outline-primary" onclick="event.stopPropagation(); editUser({$user.id}, '{$user.username}', '{$user.real_name}', '{$user.phone}', '{$user.email}', '{$user.signature}', '{$user.role}', {$user.status})">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-warning" onclick="event.stopPropagation(); resetPassword({$user.id})">
+                                    <i class="bi bi-key"></i>
+                                </button>
+                                {if condition="$user['id'] != 1000"}
+                                <form method="post" style="display:inline" onsubmit="event.stopPropagation();">
+                                    <input type="hidden" name="action" value="toggle_status">
+                                    <input type="hidden" name="user_id" value="{$user.id}">
+                                    <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                                    <button type="submit" class="btn btn-outline-info" onclick="event.stopPropagation();">
+                                        <i class="bi bi-arrow-repeat"></i>
+                                    </button>
+                                </form>
+                                {/if}
+                                {if condition="$user['id'] != $currentUser['id'] && $user['id'] != 1000"}
+                                <button type="button" class="btn btn-outline-danger" onclick="event.stopPropagation(); showDeleteModal({$user.id}, '{$user.username}', '{$user.real_name}')">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                                {/if}
+                            </div>
+                        </td>
+                    </tr>
+                    {/foreach}
+                </tbody>
+            </table>
+        </div>
+        
+        {include file="public/pagination" /}
+        {else}
+        <div class="text-center text-muted py-5">
+            <i class="bi bi-people fs-1"></i>
+            <p class="mt-2">暂无用户数据</p>
+        </div>
+        {/if}
+    </div>
+</div>
+
+<div class="modal fade" id="addUserModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">添加用户</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post">
+                <input type="hidden" name="action" value="add_user">
+                <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle"></i> 用户名和密码将自动生成：<br>
+                        <strong>用户名</strong>：m + ID号（如 m1001）<br>
+                        <strong>密码</strong>：zmvip + ID号（如 zmvip1001）
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">真实姓名</label>
+                        <input type="text" class="form-control" name="real_name">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">手机号</label>
+                        <input type="text" class="form-control" name="phone">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">邮箱</label>
+                        <input type="email" class="form-control" name="email">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">角色</label>
+                        <select class="form-select" name="role">
+                            <option value="user">普通用户</option>
+                            <option value="admin">管理员</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">二级密码确认</label>
+                        <input type="password" class="form-control" name="second_password" placeholder="请输入您的二级密码" required>
+                        <small class="text-muted">添加用户需要验证您的二级密码</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">添加</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editUserModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">编辑用户</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post">
+                <input type="hidden" name="action" value="edit_user">
+                <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                <input type="hidden" name="user_id" id="edit_user_id">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">用户名</label>
+                        <input type="text" class="form-control" name="username" id="edit_username" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">真实姓名</label>
+                        <input type="text" class="form-control" name="real_name" id="edit_real_name">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">手机号</label>
+                        <input type="text" class="form-control" name="phone" id="edit_phone">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">邮箱</label>
+                        <input type="email" class="form-control" name="email" id="edit_email">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">个性签名</label>
+                        <textarea class="form-control" name="signature" id="edit_signature" rows="3" maxlength="100" placeholder="最多100个字"></textarea>
+                        <div class="form-text text-end">
+                            <span id="edit_signature_count">0</span>/100
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">角色</label>
+                        <select class="form-select" name="role" id="edit_role">
+                            <option value="user">普通用户</option>
+                            <option value="admin">管理员</option>
+                        </select>
+                        <div id="role_protected_tip" class="form-text text-danger" style="display:none;">
+                            <i class="bi bi-shield-lock"></i> 超级管理员角色不可更改
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">状态</label>
+                        <select class="form-select" name="status" id="edit_status">
+                            <option value="1">正常</option>
+                            <option value="0">禁用</option>
+                        </select>
+                        <div id="status_protected_tip" class="form-text text-danger" style="display:none;">
+                            <i class="bi bi-shield-lock"></i> 超级管理员状态不可更改
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="resetPasswordModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">重置密码</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post">
+                <input type="hidden" name="action" value="reset_password">
+                <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                <input type="hidden" name="user_id" id="reset_user_id">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">新密码</label>
+                        <input type="password" class="form-control" name="new_password" required>
+                        <small class="text-muted">8-16位字母和数字组合</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-warning">重置密码</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="deleteUserModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title"><i class="bi bi-exclamation-triangle me-2"></i>确认删除用户</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" id="deleteUserForm">
+                <input type="hidden" name="action" value="delete_user">
+                <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                <input type="hidden" name="user_id" id="delete_user_id">
+                <div class="modal-body">
+                    <div class="alert alert-danger">
+                        <i class="bi bi-exclamation-circle me-2"></i>
+                        <strong>警告：此操作不可恢复！</strong>
+                    </div>
+                    <p class="mb-3">您即将删除用户：</p>
+                    <div class="bg-light p-3 rounded mb-3">
+                        <div class="row">
+                            <div class="col-4 text-muted">用户ID：</div>
+                            <div class="col-8 fw-bold" id="delete_user_id_display"></div>
+                        </div>
+                        <div class="row">
+                            <div class="col-4 text-muted">用户名：</div>
+                            <div class="col-8 fw-bold" id="delete_username_display"></div>
+                        </div>
+                        <div class="row">
+                            <div class="col-4 text-muted">姓名：</div>
+                            <div class="col-8 fw-bold" id="delete_realname_display"></div>
+                        </div>
+                    </div>
+                    <p class="text-muted small mb-3">删除后该用户的所有数据将被清空，用户ID可被复用。</p>
+                    <hr>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">请输入您的二级密码</label>
+                        <input type="password" class="form-control" name="second_password" id="delete_second_password" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">验证方式</label>
+                        <div class="btn-group w-100 mb-2" role="group">
+                            <input type="radio" class="btn-check" name="verify_type" id="verify_type_phone" value="phone" checked>
+                            <label class="btn btn-outline-primary" for="verify_type_phone">
+                                <i class="bi bi-phone"></i> 手机验证
+                            </label>
+                            <input type="radio" class="btn-check" name="verify_type" id="verify_type_email" value="email">
+                            <label class="btn btn-outline-primary" for="verify_type_email">
+                                <i class="bi bi-envelope"></i> 邮箱验证
+                            </label>
+                        </div>
+                        <small class="text-muted" id="verify_target_hint"></small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">验证码</label>
+                        <div class="input-group">
+                            <input type="text" class="form-control" name="verify_code" id="delete_verify_code" placeholder="请输入验证码" required>
+                            <button type="button" class="btn btn-outline-primary" id="sendVerifyCodeBtn" onclick="sendDeleteVerifyCode()">
+                                发送验证码
+                            </button>
+                        </div>
+                        <small class="text-muted" id="verifyCodeHint"></small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-trash me-1"></i>确认删除
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{/block}
+{block name="script"}
+<script>
+function editUser(id, username, realName, phone, email, signature, role, status) {
+    document.getElementById('edit_user_id').value = id;
+    document.getElementById('edit_username').value = username;
+    document.getElementById('edit_real_name').value = realName || '';
+    document.getElementById('edit_phone').value = phone || '';
+    document.getElementById('edit_email').value = email || '';
+    document.getElementById('edit_signature').value = signature || '';
+    document.getElementById('edit_role').value = role;
+    document.getElementById('edit_status').value = status;
+    
+    updateEditSignatureCount();
+    
+    var roleSelect = document.getElementById('edit_role');
+    var statusSelect = document.getElementById('edit_status');
+    var roleTip = document.getElementById('role_protected_tip');
+    var statusTip = document.getElementById('status_protected_tip');
+    
+    if (id == 1000) {
+        roleSelect.disabled = true;
+        statusSelect.disabled = true;
+        roleTip.style.display = 'block';
+        statusTip.style.display = 'block';
+    } else {
+        roleSelect.disabled = false;
+        statusSelect.disabled = false;
+        roleTip.style.display = 'none';
+        statusTip.style.display = 'none';
+    }
+    
+    new bootstrap.Modal(document.getElementById('editUserModal')).show();
+}
+
+function updateEditSignatureCount() {
+    const signatureInput = document.getElementById('edit_signature');
+    const signatureCount = document.getElementById('edit_signature_count');
+    if (signatureInput && signatureCount) {
+        signatureCount.textContent = signatureInput.value.length;
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const signatureInput = document.getElementById('edit_signature');
+    if (signatureInput) {
+        signatureInput.addEventListener('input', updateEditSignatureCount);
+    }
+});
+
+function resetPassword(userId) {
+    document.getElementById('reset_user_id').value = userId;
+    new bootstrap.Modal(document.getElementById('resetPasswordModal')).show();
+}
+
+function showDeleteModal(userId, username, realName) {
+    document.getElementById('delete_user_id').value = userId;
+    document.getElementById('delete_user_id_display').textContent = userId;
+    document.getElementById('delete_username_display').textContent = username;
+    document.getElementById('delete_realname_display').textContent = realName || '-';
+    document.getElementById('delete_second_password').value = '';
+    document.getElementById('delete_verify_code').value = '';
+    document.getElementById('verifyCodeHint').textContent = '';
+    document.getElementById('verify_type_phone').checked = true;
+    updateVerifyTargetHint();
+    new bootstrap.Modal(document.getElementById('deleteUserModal')).show();
+}
+
+function updateVerifyTargetHint() {
+    var verifyType = document.querySelector('input[name="verify_type"]:checked').value;
+    var hint = document.getElementById('verify_target_hint');
+    var currentUserPhone = '{$currentUser.phone|default=""}';
+    var currentUserEmail = '{$currentUser.email|default=""}';
+    
+    if (verifyType === 'phone') {
+        if (currentUserPhone) {
+            var maskedPhone = currentUserPhone.substring(0, 3) + '****' + currentUserPhone.substring(7);
+            hint.textContent = '验证码将发送至手机：' + maskedPhone;
+        } else {
+            hint.textContent = '您尚未绑定手机号';
+            hint.className = 'text-danger';
+            return;
+        }
+    } else {
+        if (currentUserEmail) {
+            var parts = currentUserEmail.split('@');
+            var maskedEmail = parts[0].substring(0, 2) + '***@' + parts[1];
+            hint.textContent = '验证码将发送至邮箱：' + maskedEmail;
+        } else {
+            hint.textContent = '您尚未绑定邮箱';
+            hint.className = 'text-danger';
+            return;
+        }
+    }
+    hint.className = 'text-muted';
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    var verifyTypeRadios = document.querySelectorAll('input[name="verify_type"]');
+    verifyTypeRadios.forEach(function(radio) {
+        radio.addEventListener('change', updateVerifyTargetHint);
+    });
+});
+
+var countdown = 0;
+function sendDeleteVerifyCode() {
+    var btn = document.getElementById('sendVerifyCodeBtn');
+    var verifyType = document.querySelector('input[name="verify_type"]:checked').value;
+    var currentUserPhone = '{$currentUser.phone|default=""}';
+    var currentUserEmail = '{$currentUser.email|default=""}';
+    
+    if (verifyType === 'phone' && !currentUserPhone) {
+        document.getElementById('verifyCodeHint').textContent = '您尚未绑定手机号，请选择邮箱验证';
+        document.getElementById('verifyCodeHint').className = 'text-danger small';
+        return;
+    }
+    
+    if (verifyType === 'email' && !currentUserEmail) {
+        document.getElementById('verifyCodeHint').textContent = '您尚未绑定邮箱，请选择手机验证';
+        document.getElementById('verifyCodeHint').className = 'text-danger small';
+        return;
+    }
+    
+    if (countdown > 0) {
+        return;
+    }
+    
+    btn.disabled = true;
+    btn.textContent = '发送中...';
+    
+    fetch('', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: 'action=send_delete_verify_code&verify_type=' + verifyType + '&csrf_token={$csrf_token}'
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            document.getElementById('verifyCodeHint').textContent = data.message;
+            document.getElementById('verifyCodeHint').className = 'text-success small';
+            countdown = 60;
+            var timer = setInterval(function() {
+                countdown--;
+                if (countdown > 0) {
+                    btn.textContent = countdown + '秒后重发';
+                } else {
+                    btn.textContent = '发送验证码';
+                    btn.disabled = false;
+                    clearInterval(timer);
+                }
+            }, 1000);
+        } else {
+            document.getElementById('verifyCodeHint').textContent = data.error;
+            document.getElementById('verifyCodeHint').className = 'text-danger small';
+            btn.disabled = false;
+            btn.textContent = '发送验证码';
+        }
+    })
+    .catch(function() {
+        document.getElementById('verifyCodeHint').textContent = '发送失败，请稍后重试';
+        document.getElementById('verifyCodeHint').className = 'text-danger small';
+        btn.disabled = false;
+        btn.textContent = '发送验证码';
+    });
+}
+</script>
+{/block}

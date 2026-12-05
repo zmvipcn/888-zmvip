@@ -1,0 +1,261 @@
+{extend name="public/layout" /}
+{block name="content"}
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="stat-card">
+            <div class="stat-label">总资产</div>
+            <div class="stat-value text-primary">¥{:formatMoney($totalAsset)}</div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="stat-card">
+            <div class="stat-label">今日盈亏</div>
+            <div class="stat-value {:getChangeClass($todayProfit)}">
+                {:$todayProfit >= 0 ? '+' : ''}{:formatMoney($todayProfit)}
+            </div>
+            <small class="text-muted">{:$todayRate >= 0 ? '+' : ''}{:formatPercent($todayRate)}</small>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="stat-card">
+            <div class="stat-label">本周盈亏</div>
+            <div class="stat-value {:getChangeClass($weeklyProfit)}">
+                {:$weeklyProfit >= 0 ? '+' : ''}{:formatMoney($weeklyProfit)}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="stat-card">
+            <div class="stat-label">本月盈亏</div>
+            <div class="stat-value {:getChangeClass($monthlyProfit)}">
+                {:$monthlyProfit >= 0 ? '+' : ''}{:formatMoney($monthlyProfit)}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card border-0 shadow" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);">
+            <div class="card-body py-3">
+                <div class="row">
+                    <div class="col-md-4 mb-2 mb-md-0">
+                        <a href="{:url('asset/index')}" class="btn btn-light w-100">
+                            <i class="bi bi-wallet2"></i> 记录资产
+                        </a>
+                    </div>
+                    <div class="col-md-4 mb-2 mb-md-0">
+                        <a href="{:url('transfers/index')}" class="btn btn-light w-100">
+                            <i class="bi bi-arrow-left-right"></i> 资金划转
+                        </a>
+                    </div>
+                    <div class="col-md-4">
+                        <a href="{:url('stocks_controller/index')}" class="btn btn-light w-100">
+                            <i class="bi bi-plus-circle"></i> 添加交易
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 净值走势图 -->
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="bi bi-graph-up"></i> 净值走势图</h5>
+        <div class="btn-group btn-group-sm" role="group">
+            <button type="button" class="btn btn-outline-primary period-btn" data-period="1m">近1月</button>
+            <button type="button" class="btn btn-outline-primary period-btn" data-period="3m">近3月</button>
+            <button type="button" class="btn btn-primary period-btn active" data-period="6m">近6月</button>
+            <button type="button" class="btn btn-outline-primary period-btn" data-period="1y">近1年</button>
+            <button type="button" class="btn btn-outline-primary period-btn" data-period="all">全部</button>
+        </div>
+    </div>
+    <div class="card-body">
+        <div style="height: 400px;">
+            <canvas id="netValueChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-12 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-currency-dollar"></i> 净值信息</h5>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-md-3 mb-3 mb-md-0">
+                        <div class="stat-label">当前净值</div>
+                        <div class="stat-value text-primary">¥{:formatMoney($netValue)}</div>
+                    </div>
+                    <div class="col-md-3 mb-3 mb-md-0">
+                        <div class="stat-label">总资产</div>
+                        <div class="fw-bold fs-4">¥{:formatMoney($totalAsset)}</div>
+                    </div>
+                    <div class="col-md-3 mb-3 mb-md-0">
+                        <div class="stat-label">今日收益率</div>
+                        <div class="fw-bold fs-4 {:getChangeClass($todayRate)}">
+                            {:$todayRate >= 0 ? '+' : ''}{:formatPercent($todayRate)}
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-label">今日盈亏</div>
+                        <div class="fw-bold fs-4 {:getChangeClass($todayProfit)}">
+                            {:$todayProfit >= 0 ? '+' : ''}¥{:formatMoney($todayProfit)}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}
+{block name="script"}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+let netValueChart = null;
+
+function loadChart(period) {
+    fetch(`/index/getNetValueChart?period=${period}`, {
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+        .then(response => response.json())
+        .then(result => {
+            if (result.code === 0) {
+                renderChart(result.data);
+            }
+        });
+}
+
+function renderChart(data) {
+    const ctx = document.getElementById('netValueChart').getContext('2d');
+    
+    if (netValueChart) {
+        netValueChart.destroy();
+    }
+    
+    netValueChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: data.dates,
+            datasets: [
+                {
+                    label: '净值',
+                    data: data.net_values,
+                    borderColor: 'rgb(75, 192, 192)',
+                    backgroundColor: 'rgba(75, 192, 192, 0.1)',
+                    yAxisID: 'y',
+                    tension: 0.1,
+                    borderWidth: 1.5,
+                    pointRadius: 0,
+                    pointHoverRadius: 5
+                },
+                {
+                    label: '总收益(元)',
+                    data: data.total_profits,
+                    borderColor: 'rgb(255, 99, 132)',
+                    backgroundColor: 'rgba(255, 99, 132, 0.1)',
+                    yAxisID: 'y1',
+                    tension: 0.1,
+                    borderWidth: 1.5,
+                    pointRadius: 0,
+                    pointHoverRadius: 5
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+                mode: 'index',
+                intersect: false,
+            },
+            plugins: {
+                legend: {
+                    position: 'top',
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            let label = context.dataset.label || '';
+                            if (label) {
+                                label += ': ';
+                            }
+                            if (context.datasetIndex === 0) {
+                                label += Number(context.raw).toFixed(5);
+                            } else {
+                                label += '¥' + Number(context.raw).toFixed(2);
+                            }
+                            return label;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    display: true,
+                    ticks: {
+                        maxTicksLimit: 10,
+                        maxRotation: 45,
+                        minRotation: 45
+                    }
+                },
+                y: {
+                    type: 'linear',
+                    display: true,
+                    position: 'left',
+                    title: {
+                        display: true,
+                        text: '净值'
+                    },
+                    ticks: {
+                        callback: function(value) {
+                            return value.toFixed(4);
+                        }
+                    }
+                },
+                y1: {
+                    type: 'linear',
+                    display: true,
+                    position: 'right',
+                    title: {
+                        display: true,
+                        text: '总收益(元)'
+                    },
+                    ticks: {
+                        callback: function(value) {
+                            return '¥' + value.toFixed(2);
+                        }
+                    },
+                    grid: {
+                        drawOnChartArea: false,
+                    },
+                }
+            }
+        }
+    });
+}
+
+document.querySelectorAll('.period-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        document.querySelectorAll('.period-btn').forEach(b => {
+            b.classList.remove('btn-primary');
+            b.classList.add('btn-outline-primary');
+            b.classList.remove('active');
+        });
+        this.classList.remove('btn-outline-primary');
+        this.classList.add('btn-primary');
+        this.classList.add('active');
+        
+        loadChart(this.dataset.period);
+    });
+});
+
+loadChart('6m');
+</script>
+{/block}

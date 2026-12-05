@@ -1,0 +1,108 @@
+{extend name="public/admin_layout" /}
+{block name="content"}
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="stat-card text-center">
+            <i class="bi bi-people fs-1 text-primary"></i>
+            <div class="stat-value">{$totalUsers}</div>
+            <div class="stat-label">总用户数</div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="stat-card text-center">
+            <i class="bi bi-person-check fs-1 text-success"></i>
+            <div class="stat-value">{$activeUsers}</div>
+            <div class="stat-label">活跃用户</div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="stat-card text-center">
+            <i class="bi bi-bar-chart fs-1 text-info"></i>
+            <div class="stat-value">{$totalStocks}</div>
+            <div class="stat-label">股票数量</div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="stat-card text-center">
+            <i class="bi bi-receipt fs-1 text-warning"></i>
+            <div class="stat-value">{$totalTransactions}</div>
+            <div class="stat-label">交易记录</div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-clock-history"></i> 最近注册用户</h5>
+            </div>
+            <div class="card-body">
+                {if condition="!empty($recentUsers)"}
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>用户名</th>
+                                <th>姓名</th>
+                                <th>注册时间</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {foreach name="recentUsers" item="user"}
+                            <tr>
+                                <td>{$user.id}</td>
+                                <td>{$user.username}</td>
+                                <td>{$user.real_name}</td>
+                                <td>{$user.created_at}</td>
+                            </tr>
+                            {/foreach}
+                        </tbody>
+                    </table>
+                </div>
+                {else}
+                <p class="text-muted text-center">暂无数据</p>
+                {/if}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-list-check"></i> 最近操作日志</h5>
+            </div>
+            <div class="card-body">
+                {if condition="!empty($recentLogs)"}
+                <div class="table-responsive" style="max-height:400px;overflow-y:auto">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>用户</th>
+                                <th>操作</th>
+                                <th>模块</th>
+                                <th>时间</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {foreach name="recentLogs" item="log"}
+                            <tr>
+                                <td>{$log.real_name|default=$log['username']}</td>
+                                <td>{$log.action}</td>
+                                <td><span class="badge bg-secondary">{$log.module}</span></td>
+                                <td><small>{$log.created_at}</small></td>
+                            </tr>
+                            {/foreach}
+                        </tbody>
+                    </table>
+                </div>
+                {else}
+                <p class="text-muted text-center">暂无数据</p>
+                {/if}
+            </div>
+        </div>
+    </div>
+</div>
+
+{/block}

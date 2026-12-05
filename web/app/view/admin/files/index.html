@@ -1,0 +1,474 @@
+{extend name="public/admin_layout" /}
+{block name="content"}
+<div class="row">
+    <div class="col-12">
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-folder"></i> 文件管理</h5>
+                <div>
+                    <button type="button" class="btn btn-primary" onclick="showUploadModal()">
+                        <i class="bi bi-upload"></i> 上传文件
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <form method="get" class="row g-3 mb-3">
+                    <div class="col-md-3">
+                        <select name="type" class="form-select">
+                            <option value="">全部类型</option>
+                            <option value="image" {if condition="$fileType=='image'"}selected{/if}>图片</option>
+                            <option value="video" {if condition="$fileType=='video'"}selected{/if}>视频</option>
+                            <option value="document" {if condition="$fileType=='document'"}selected{/if}>文档</option>
+                            <option value="app" {if condition="$fileType=='app'"}selected{/if}>APP</option>
+                            <option value="other" {if condition="$fileType=='other'"}selected{/if}>其他</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <select name="module" class="form-select">
+                            <option value="">全部模块</option>
+                            <option value="chat" {if condition="$module=='chat'"}selected{/if}>聊天</option>
+                            <option value="avatar" {if condition="$module=='avatar'"}selected{/if}>头像</option>
+                            <option value="app" {if condition="$module=='app'"}selected{/if}>APP</option>
+                            <option value="other" {if condition="$module=='other'"}selected{/if}>其他</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <input type="text" name="keyword" class="form-control" placeholder="搜索文件名..." value="{$keyword}">
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-outline-primary w-100">
+                            <i class="bi bi-search"></i> 搜索
+                        </button>
+                    </div>
+                </form>
+
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th width="60">预览</th>
+                                <th>文件名</th>
+                                <th>类型</th>
+                                <th>大小</th>
+                                <th>上传者</th>
+                                <th>模块</th>
+                                <th>加密</th>
+                                <th>上传时间</th>
+                                <th width="120">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {foreach name="files" item="file"}
+                            <tr>
+                                <td>
+                                    {if condition="$file['file_type']=='image'"}
+                                    <img src="/file/show/{$file.id}" style="width:50px;height:50px;object-fit:cover;border-radius:4px;">
+                                    {elseif condition="$file['file_type']=='video'"}
+                                    <i class="bi bi-play-circle fs-3 text-primary"></i>
+                                    {elseif condition="$file['file_type']=='app'"}
+                                    <i class="bi bi-phone fs-3 text-success"></i>
+                                    {else}
+                                    <i class="bi bi-file-earmark fs-3 text-secondary"></i>
+                                    {/if}
+                                </td>
+                                <td>{$file.filename|default='-'}</td>
+                                <td>
+                                    <span class="badge bg-{switch $file['file_type']}
+                                        {case image}primary{/case}
+                                        {case video}danger{/case}
+                                        {case document}info{/case}
+                                        {case app}success{/case}
+                                        {default /}secondary
+                                    {/switch}">{$file.file_type}</span>
+                                </td>
+                                <td>{:formatFileSize($file['file_size'])}</td>
+                                <td>{$file.real_name|default=$file['username']}</td>
+                                <td>{$file.module}</td>
+                                <td>
+                                    {if condition="$file['is_encrypted']"}
+                                    <span class="badge bg-success">已加密</span>
+                                    {else}
+                                    <span class="badge bg-secondary">未加密</span>
+                                    {/if}
+                                </td>
+                                <td>{$file.created_at}</td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <a href="/admin/files/view/{$file.id}" class="btn btn-outline-info" title="查看">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                        <button type="button" class="btn btn-outline-danger" onclick="deleteFile({$file.id})" title="删除">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {/foreach}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="d-flex justify-content-center">
+                    {$files|raw}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-phone"></i> APP版本管理</h5>
+                <button type="button" class="btn btn-primary" onclick="showAppUploadModal()">
+                    <i class="bi bi-upload"></i> 上传APP
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>版本号</th>
+                                <th>版本代码</th>
+                                <th>平台</th>
+                                <th>文件大小</th>
+                                <th>更新说明</th>
+                                <th>强制更新</th>
+                                <th>状态</th>
+                                <th>发布时间</th>
+                                <th width="150">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {foreach name="appVersions" item="app"}
+                            <tr>
+                                <td><strong>v{$app.version}</strong></td>
+                                <td>{$app.version_code}</td>
+                                <td>
+                                    <span class="badge bg-{switch $app['platform']}
+                                        {case android}success{/case}
+                                        {case ios}primary{/case}
+                                        {default /}secondary
+                                    {/switch}">{$app.platform}</span>
+                                </td>
+                                <td>{:formatFileSize($app['file_size'])}</td>
+                                <td>
+                                    {if condition="mb_strlen($app['update_log']) > 50"}
+                                    {:mb_substr($app['update_log'], 0, 50)}...
+                                    {else}
+                                    {$app.update_log|default='-'}
+                                    {/if}
+                                </td>
+                                <td>
+                                    {if condition="$app['is_force']"}
+                                    <span class="badge bg-danger">是</span>
+                                    {else}
+                                    <span class="badge bg-secondary">否</span>
+                                    {/if}
+                                </td>
+                                <td>
+                                    {if condition="$app['status']"}
+                                    <span class="badge bg-success">正常</span>
+                                    {else}
+                                    <span class="badge bg-secondary">禁用</span>
+                                    {/if}
+                                </td>
+                                <td>{$app.created_at}</td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <a href="/admin/files/downloadApp?id={$app.id}" class="btn btn-outline-primary" target="_blank" title="下载">
+                                            <i class="bi bi-download"></i>
+                                        </a>
+                                        <button type="button" class="btn btn-outline-info" onclick="viewAppDetail({$app.id})" title="详情">
+                                            <i class="bi bi-eye"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-danger" onclick="deleteApp({$app.id})" title="删除">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {/foreach}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="appDetailModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">APP版本详情</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="uploadModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">上传文件</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="uploadForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">文件类型</label>
+                        <select name="file_type" class="form-select">
+                            <option value="image">图片</option>
+                            <option value="video">视频</option>
+                            <option value="document">文档</option>
+                            <option value="other">其他</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">所属模块</label>
+                        <select name="module" class="form-select">
+                            <option value="other">其他</option>
+                            <option value="chat">聊天</option>
+                            <option value="avatar">头像</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">选择文件</label>
+                        <input type="file" name="file" class="form-control" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">上传</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="appUploadModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">上传APP</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="appUploadForm">
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">版本号 *</label>
+                                <input type="text" name="version" class="form-control" placeholder="如: 1.0.0" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">版本代码</label>
+                                <input type="number" name="version_code" class="form-control" placeholder="如: 100" value="0">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">平台</label>
+                        <select name="platform" class="form-select">
+                            <option value="both">全部</option>
+                            <option value="android">Android</option>
+                            <option value="ios">iOS</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">更新说明</label>
+                        <textarea name="update_log" class="form-control" rows="4" placeholder="请输入版本更新说明..."></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input type="checkbox" name="is_force" value="1" class="form-check-input" id="isForce">
+                            <label class="form-check-label" for="isForce">强制更新</label>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">APP文件 *</label>
+                        <input type="file" name="app_file" class="form-control" accept=".apk,.ipa" required>
+                        <div class="form-text">支持 .apk (Android) 和 .ipa (iOS) 文件</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">上传</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+function formatFileSize(bytes) {
+    if (bytes === 0) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+const appVersionsData = {$appVersionsJson|raw};
+
+function showUploadModal() {
+    new bootstrap.Modal(document.getElementById('uploadModal')).show();
+}
+
+function showAppUploadModal() {
+    new bootstrap.Modal(document.getElementById('appUploadModal')).show();
+}
+
+document.getElementById('uploadForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const formData = new FormData(this);
+    
+    fetch('/admin/files/upload', {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.code === 200) {
+            alert('上传成功');
+            location.reload();
+        } else {
+            alert(data.message);
+        }
+    });
+});
+
+document.getElementById('appUploadForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const formData = new FormData(this);
+    
+    fetch('/admin/files/uploadApp', {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.text().then(text => {
+                throw new Error('服务器错误: ' + text.substring(0, 200));
+            });
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.code === 200) {
+            alert('APP上传成功');
+            location.reload();
+        } else {
+            alert(data.message || '上传失败');
+        }
+    })
+    .catch(error => {
+        alert('上传失败: ' + error.message);
+        console.error('Upload error:', error);
+    });
+});
+
+function deleteFile(id) {
+    if (!confirm('确定删除该文件？')) return;
+    
+    const formData = new FormData();
+    formData.append('id', id);
+    
+    fetch('/admin/files/delete', {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.text().then(text => {
+                throw new Error('服务器错误: ' + text.substring(0, 200));
+            });
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.code === 200) {
+            alert('删除成功');
+            location.reload();
+        } else {
+            alert(data.message || '删除失败');
+        }
+    })
+    .catch(error => {
+        alert('删除失败: ' + error.message);
+        console.error('Delete error:', error);
+    });
+}
+
+function deleteApp(id) {
+    if (!confirm('确定删除该APP版本？')) return;
+    
+    const formData = new FormData();
+    formData.append('id', id);
+    
+    fetch('/admin/files/deleteApp', {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.text().then(text => {
+                throw new Error('服务器错误: ' + text.substring(0, 200));
+            });
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.code === 200) {
+            alert('删除成功');
+            location.reload();
+        } else {
+            alert(data.message || '删除失败');
+        }
+    })
+    .catch(error => {
+        alert('删除失败: ' + error.message);
+        console.error('Delete error:', error);
+    });
+}
+
+function viewAppDetail(id) {
+    console.log('viewAppDetail called with id:', id);
+    console.log('appVersionsData:', appVersionsData);
+    const app = appVersionsData.find(a => a.id == id);
+    if (!app) {
+        alert('APP版本不存在');
+        return;
+    }
+    
+    let html = '<div class="mb-3"><label class="form-label">版本号</label><input type="text" class="form-control" value="v' + app.version + '" readonly></div>';
+    html += '<div class="mb-3"><label class="form-label">版本代码</label><input type="text" class="form-control" value="' + app.version_code + '" readonly></div>';
+    html += '<div class="mb-3"><label class="form-label">平台</label><input type="text" class="form-control" value="' + (app.platform === 'android' ? 'Android' : (app.platform === 'ios' ? 'iOS' : 'Android / iOS')) + '" readonly></div>';
+    html += '<div class="mb-3"><label class="form-label">文件大小</label><input type="text" class="form-control" value="' + formatFileSize(app.file_size) + '" readonly></div>';
+    html += '<div class="mb-3"><label class="form-label">强制更新</label><input type="text" class="form-control" value="' + (app.is_force ? '是' : '否') + '" readonly></div>';
+    html += '<div class="mb-3"><label class="form-label">状态</label><input type="text" class="form-control" value="' + (app.status ? '正常' : '禁用') + '" readonly></div>';
+    html += '<div class="mb-3"><label class="form-label">发布时间</label><input type="text" class="form-control" value="' + app.created_at + '" readonly></div>';
+    if (app.update_log) {
+        html += '<div class="mb-3"><label class="form-label">更新说明</label><textarea class="form-control" rows="4" readonly>' + app.update_log + '</textarea></div>';
+    }
+    html += '<div class="mb-3"><label class="form-label">下载地址</label><a href="/admin/files/downloadApp?id=' + app.id + '" target="_blank" class="form-control">/admin/files/downloadApp?id=' + app.id + '</a></div>';
+    
+    const modalBody = document.querySelector('#appDetailModal .modal-body');
+    modalBody.innerHTML = html;
+    new bootstrap.Modal(document.getElementById('appDetailModal')).show();
+}
+</script>
+{/block}

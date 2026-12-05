@@ -1,0 +1,190 @@
+{extend name="public/admin_layout" /}
+
+{block name="content"}
+<div class="container-fluid py-4">
+    {if condition="$success"}
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle"></i> {$success}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {/if}
+    {if condition="$error"}
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle"></i> {$error}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {/if}
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+            <h5 class="mb-0"><i class="bi bi-graph-up-arrow me-2"></i>股票数据</h5>
+            <div>
+                <span class="badge bg-light text-dark me-2">共 {$totalCount|default=0} 只</span>
+                {if condition="$lastSyncDate"}
+                <small class="text-white-50">最后同步: {$lastSyncDate}</small>
+                {/if}
+            </div>
+        </div>
+
+        <div class="card-body">
+            <form method="get" action="{:url('admin.stock-data/index')}" class="mb-3">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label form-label-sm"><i class="bi bi-search"></i> 搜索</label>
+                        <input type="text" class="form-control form-control-sm" name="keyword" value="{$keyword}" placeholder="股票代码/名称">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label form-label-sm"><i class="bi bi-funnel"></i> 市场</label>
+                        <select class="form-select form-select-sm" name="market">
+                            <option value="">全部市场</option>
+                            {foreach name="markets" item="m"}
+                            <option value="{$m}" {if condition="$filterMarket == $m"}selected{/if}>{$m}</option>
+                            {/foreach}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label form-label-sm"><i class="bi bi-grid"></i> 行业</label>
+                        <select class="form-select form-select-sm" name="industry">
+                            <option value="">全部行业</option>
+                            {foreach name="industries" item="ind"}
+                            <option value="{$ind}" {if condition="$filterIndustry == $ind"}selected{/if}>{$ind}</option>
+                            {/foreach}
+                        </select>
+                    </div>
+                    <div class="col-md-1">
+                        <label class="form-label form-label-sm">&nbsp;</label>
+                        <button type="submit" class="btn btn-sm btn-primary w-100"><i class="bi bi-search me-1"></i>筛选</button>
+                    </div>
+                    <div class="col-md-1">
+                        <label class="form-label form-label-sm">&nbsp;</label>
+                        <a href="{:url('admin.stock-data/index')}" class="btn btn-sm btn-outline-secondary w-100 d-block text-center pt-1 pb-1">重置</a>
+                    </div>
+                    <div class="col-md-auto ms-auto">
+                        <label class="form-label form-label-sm">&nbsp;</label>
+                        <a href="{:url('admin.stock-data/sync')}" class="btn btn-sm btn-warning w-100" onclick="return confirm('确定要同步最新的股票数据吗？')">
+                            <i class="bi bi-arrow-repeat me-1"></i>立即同步
+                        </a>
+                    </div>
+                    <div class="col-md-auto">
+                        <label class="form-label form-label-sm">&nbsp;</label>
+                        <button type="button" class="btn btn-sm btn-outline-info w-100" id="btnExport">
+                            <i class="bi bi-download me-1"></i>导出
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+            <div class="table-responsive">
+                <table class="table table-hover table-striped table-sm align-middle mb-0" style="font-size:13px;">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="text-center">#</th>
+                            <th>代码</th>
+                            <th>名称</th>
+                            <th class="text-center">最新价</th>
+                            <th class="text-center">涨跌幅</th>
+                            <th class="text-center">开盘</th>
+                            <th class="text-center">最高</th>
+                            <th class="text-center">最低</th>
+                            <th class="text-center">昨收</th>
+                            <th class="text-center">换手率</th>
+                            <th class="text-end">成交额(万)</th>
+                            <th class="text-end">总市值(亿)</th>
+                            <th class="text-center">市盈率</th>
+                            <th>所属行业</th>
+                            <th class="text-center">市场</th>
+                            <th>地区</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {foreach name="list" item="row"}
+                        <tr>
+                            <td class="text-center text-muted">{$key + 1}</td>
+                            <td><strong>{$row.stock_code}</strong></td>
+                            <td><strong>{$row.stock_name}</strong></td>
+                            <td class="text-center"><strong>{$row.close_price}</strong></td>
+                            {if condition="$row.change_percent > 0"}
+                            <td class="text-center text-danger">
+                                <span class="fw-bold">↑ {$row.change_percent}%</span><br>
+                                <small class="text-danger">{$row.change_amount}</small>
+                            </td>
+                            {elseif condition="$row.change_percent < 0"}
+                            <td class="text-center text-success">
+                                <span class="fw-bold">↓ {$row.change_percent}%</span><br>
+                                <small class="text-success">{$row.change_amount}</small>
+                            </td>
+                            {else}
+                            <td class="text-center text-muted">
+                                <span class="fw-bold">- {$row.change_percent}%</span><br>
+                                <small class="text-muted">{$row.change_amount}</small>
+                            </td>
+                            {/if}
+                            <td class="text-center">{$row.open_price}</td>
+                            <td class="text-center text-danger">{$row.high_price}</td>
+                            <td class="text-center text-success">{$row.low_price}</td>
+                            <td class="text-center text-muted">{$row.pre_close}</td>
+                            <td class="text-center">
+                                {if condition="$row.turnover_rate > 0"}
+                                <span class="badge bg-warning text-dark">{$row.turnover_rate}%</span>
+                                {else}-{/if}
+                            </td>
+                            <td class="text-end">{$row.amount_wan}</td>
+                            <td class="text-end">{$row.market_cap_yi}</td>
+                            <td class="text-center">{$row.pe_ratio_display}</td>
+                            <td>
+                                {if condition="$row.industry"}
+                                <span class="badge bg-secondary">{$row.industry}</span>
+                                {else}-{/if}
+                            </td>
+                            <td class="text-center"><span class="badge bg-info text-white">{$row.market}</span></td>
+                            <td>
+                                {if condition="$row.region"}
+                                <small class="text-muted">{$row.region}</small>
+                                {else}-{/if}
+                            </td>
+                        </tr>
+                        {/foreach}
+                        {if condition="$list->isEmpty()"}
+                        <tr>
+                            <td colspan="17" class="text-center py-5 text-muted">
+                                <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                                暂无数据，请点击"立即同步"按钮获取最新股票数据
+                            </td>
+                        </tr>
+                        {/if}
+                    </tbody>
+                </table>
+            </div>
+
+            {if condition="$list->render() != '' && !$list->isEmpty()"}
+            <div class="d-flex justify-content-between align-items-center mt-3">
+                <div class="text-muted small">
+                    共 <strong>{$total}</strong> 条记录，当前第 {$list->currentPage()} 页
+                </div>
+                <div>{$list->render()|raw}</div>
+            </div>
+            {/if}
+        </div>
+    </div>
+</div>
+
+<style>
+.form-label-sm { font-size: 12px; margin-bottom: 2px; }
+.table th { white-space: nowrap; font-size: 12px; font-weight: 600; }
+.table td { vertical-align: middle; }
+.badge { font-size: 11px; padding: 2px 6px; }
+</style>
+
+<script>
+document.getElementById('btnExport').addEventListener('click', function() {
+    var keyword = document.querySelector('input[name="keyword"]').value;
+    var market = document.querySelector('select[name="market"]').value;
+    var industry = document.querySelector('select[name="industry"]').value;
+    var params = [];
+    if (keyword) params.push('keyword=' + encodeURIComponent(keyword));
+    if (market) params.push('market=' + encodeURIComponent(market));
+    if (industry) params.push('industry=' + encodeURIComponent(industry));
+    window.location.href = '{:url("admin.stock-data/export")}' + (params.length ? '?' + params.join('&') : '');
+});
+</script>
+{/block}

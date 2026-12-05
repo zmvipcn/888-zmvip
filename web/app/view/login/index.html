@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - {$site_name|default='炒股记录管理系统'}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+.login-container {
+    background: white;
+    border-radius: 20px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    overflow: hidden;
+    max-width: 900px;
+    width: 100%;
+    display: flex;
+}
+.login-left {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    padding: 60px 40px;
+    color: white;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+.login-left h1 { font-size: 28px; margin-bottom: 20px; }
+.login-left p { opacity: 0.9; line-height: 1.8; }
+.login-right { padding: 60px 40px; flex: 1; }
+.login-right h2 { margin-bottom: 30px; color: #333; }
+.form-control {
+    border-radius: 10px;
+    padding: 12px 15px;
+    border: 2px solid #e9ecef;
+}
+.form-control:focus { border-color: #667eea; box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25); }
+.btn-login {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border: none;
+    border-radius: 10px;
+    padding: 12px;
+    font-weight: 600;
+    transition: all 0.3s;
+}
+.btn-login:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4); }
+.btn-login:disabled { opacity: 0.7; transform: none; }
+.alert { border-radius: 10px; }
+@media (max-width: 768px) {
+    .login-container { flex-direction: column; }
+    .login-left { padding: 40px 30px; }
+    .login-right { padding: 40px 30px; }
+}
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <div class="login-left">
+            <h1><i class="bi bi-graph-up"></i> {$settings['login_page_title']|default='炒股记录管理系统'}</h1>
+            <p>{$settings['login_page_subtitle']|default='专业的股票投资记录与分析平台'}</p>
+            <ul style="list-style: none; padding: 0; margin-top: 30px;">
+                {foreach name="login_features" item="feature"}
+                <li style="margin-bottom: 15px;"><i class="bi {$feature.icon}"></i> {$feature.text}</li>
+                {/foreach}
+            </ul>
+        </div>
+        <div class="login-right">
+            <ul class="nav nav-pills mb-4" id="loginTab" role="tablist">
+                <li class="nav-item flex-fill text-center" role="presentation">
+                    <button class="nav-link active" id="password-tab" data-bs-toggle="pill" data-bs-target="#password-login" type="button" role="tab">账号密码登录</button>
+                </li>
+                <li class="nav-item flex-fill text-center" role="presentation">
+                    <button class="nav-link" id="qr-tab" data-bs-toggle="pill" data-bs-target="#qr-login" type="button" role="tab">扫码登录</button>
+                </li>
+            </ul>
+            
+            <div class="tab-content" id="loginTabContent">
+                <div class="tab-pane fade show active" id="password-login" role="tabpanel">
+                    <h2>用户登录</h2>
+                    {if condition="$logout"}
+                    <div class="alert alert-success">您已成功退出登录！</div>
+                    {/if}
+                    {if condition="$error"}
+                    <div class="alert alert-danger">{$error}</div>
+                    {/if}
+                    <div id="alertBox" class="alert alert-danger" style="display: none;"></div>
+                    <form id="loginForm">
+                        <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                        <div class="mb-3">
+                            <label class="form-label">账号</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="bi bi-person"></i></span>
+                                <input type="text" class="form-control" name="username" id="username" placeholder="请输入ID / 手机号 / 邮箱" value="{$remembered_username|default=''}" required autofocus>
+                            </div>
+                            <small class="text-muted">支持使用ID、手机号或邮箱登录</small>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">密码</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                                <input type="password" class="form-control" name="password" id="password" placeholder="请输入密码" value="{$remembered_password|default=''}" required>
+                            </div>
+                            <small class="text-muted">密码为 8-16 位字母和数字的组合</small>
+                        </div>
+                        <div class="mb-3 form-check">
+                            <input type="checkbox" class="form-check-input" id="remember" name="remember" value="1" {if condition="$remember_checked == true"}checked{/if}>
+                            <label class="form-check-label" for="remember">记住密码</label>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-login w-100" id="loginBtn">
+                            <i class="bi bi-box-arrow-in-right"></i> 登录
+                        </button>
+                    </form>
+                    <div class="text-center mt-4">
+                        <a href="{:url('login/forgotPassword')}" class="text-decoration-none">忘记密码？</a>
+                    </div>
+                </div>
+                
+                <div class="tab-pane fade" id="qr-login" role="tabpanel">
+                    <h2 class="text-center mb-4">扫码登录</h2>
+                    <div id="qrLoginArea" class="text-center">
+                        <div id="qrCodeContainer" class="mx-auto" style="width: 200px; height: 200px; border: 2px dashed #ddd; display: flex; align-items: center; justify-content: center;">
+                            <div id="qrCodeLoading">
+                                <div class="spinner-border text-primary" role="status">
+                                    <span class="visually-hidden">加载中...</span>
+                                </div>
+                                <p class="mt-2 text-muted">正在生成二维码...</p>
+                            </div>
+                            <img id="qrCodeImg" style="display: none; max-width: 100%; max-height: 100%;" alt="二维码">
+                        </div>
+                        <div id="qrStatus" class="mt-3">
+                            <p class="text-muted"><i class="bi bi-phone"></i> 请使用APP扫描二维码登录</p>
+                        </div>
+                        <button type="button" class="btn btn-outline-primary mt-3" id="refreshQrBtn" style="display: none;">
+                            <i class="bi bi-arrow-clockwise"></i> 刷新二维码
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+document.getElementById('loginForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const alertBox = document.getElementById('alertBox');
+    const loginBtn = document.getElementById('loginBtn');
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+    
+    alertBox.style.display = 'none';
+    
+    if (!username) {
+        alertBox.textContent = '请输入账号';
+        alertBox.style.display = 'block';
+        return;
+    }
+    
+    if (!password) {
+        alertBox.textContent = '请输入密码';
+        alertBox.style.display = 'block';
+        return;
+    }
+    
+    if (password.length < 8 || password.length > 16) {
+        alertBox.textContent = '密码必须是 8-16 位！';
+        alertBox.style.display = 'block';
+        return;
+    }
+    
+    if (!/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
+        alertBox.textContent = '密码必须包含字母和数字！';
+        alertBox.style.display = 'block';
+        return;
+    }
+    
+    loginBtn.disabled = true;
+    loginBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> 登录中...';
+    
+    try {
+        const formData = new FormData(this);
+        const response = await fetch('{:url("login/doLogin")}', {
+            method: 'POST',
+            body: formData,
+            credentials: 'same-origin'
+        });
+        
+        const result = await response.json();
+        
+        if (result.code === 200) {
+            alertBox.className = 'alert alert-success';
+            alertBox.textContent = '登录成功，正在跳转...';
+            alertBox.style.display = 'block';
+            setTimeout(function() {
+                window.location.href = result.data.redirect || '/';
+            }, 500);
+        } else {
+            alertBox.className = 'alert alert-danger';
+            alertBox.textContent = result.message || '登录失败';
+            alertBox.style.display = 'block';
+            loginBtn.disabled = false;
+            loginBtn.innerHTML = '<i class="bi bi-box-arrow-in-right"></i> 登录';
+        }
+    } catch (error) {
+        alertBox.className = 'alert alert-danger';
+        alertBox.textContent = '网络错误，请稍后重试';
+        alertBox.style.display = 'block';
+        loginBtn.disabled = false;
+        loginBtn.innerHTML = '<i class="bi bi-box-arrow-in-right"></i> 登录';
+    }
+});
+
+// 二维码登录相关
+let currentSessionId = null;
+let qrStatusInterval = null;
+
+// 监听标签切换
+document.getElementById('qr-tab').addEventListener('shown.bs.tab', function () {
+    generateQRCode();
+});
+
+document.getElementById('qr-tab').addEventListener('hidden.bs.tab', function () {
+    stopQRStatusCheck();
+});
+
+// 刷新二维码按钮
+document.getElementById('refreshQrBtn').addEventListener('click', function() {
+    generateQRCode();
+});
+
+async function generateQRCode() {
+    const qrLoading = document.getElementById('qrCodeLoading');
+    const qrImg = document.getElementById('qrCodeImg');
+    const qrStatus = document.getElementById('qrStatus');
+    const refreshBtn = document.getElementById('refreshQrBtn');
+    
+    qrLoading.style.display = 'block';
+    qrImg.style.display = 'none';
+    refreshBtn.style.display = 'none';
+    qrStatus.innerHTML = '<p class="text-muted"><i class="bi bi-phone"></i> 请使用APP扫描二维码登录</p>';
+    
+    stopQRStatusCheck();
+    
+    try {
+        console.log('正在请求二维码...');
+        const response = await fetch('/api/qrcode/generate');
+        console.log('响应状态:', response.status);
+        const result = await response.json();
+        console.log('响应数据:', result);
+        
+        if (result.code === 200) {
+            currentSessionId = result.data.session_id;
+            const qrContent = result.data.qr_content;
+            
+            qrLoading.style.display = 'none';
+            qrImg.style.display = 'block';
+            qrImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(qrContent);
+            qrImg.onload = function() {
+                startQRStatusCheck();
+            };
+            qrImg.onerror = function() {
+                console.error('二维码图片加载失败');
+                qrStatus.innerHTML = '<p class="text-danger"><i class="bi bi-exclamation-circle"></i> 二维码生成失败</p>';
+                refreshBtn.style.display = 'inline-block';
+            };
+        } else {
+            qrStatus.innerHTML = '<p class="text-danger"><i class="bi bi-exclamation-circle"></i> ' + (result.message || '生成失败') + '</p>';
+            refreshBtn.style.display = 'inline-block';
+        }
+    } catch (error) {
+        console.error(error);
+        qrStatus.innerHTML = '<p class="text-danger"><i class="bi bi-exclamation-circle"></i> 网络错误</p>';
+        refreshBtn.style.display = 'inline-block';
+    }
+}
+
+function startQRStatusCheck() {
+    if (qrStatusInterval) {
+        clearInterval(qrStatusInterval);
+    }
+    
+    qrStatusInterval = setInterval(checkQRStatus, 2000);
+}
+
+function stopQRStatusCheck() {
+    if (qrStatusInterval) {
+        clearInterval(qrStatusInterval);
+        qrStatusInterval = null;
+    }
+}
+
+async function checkQRStatus() {
+    if (!currentSessionId) {
+        return;
+    }
+    
+    const qrStatus = document.getElementById('qrStatus');
+    const refreshBtn = document.getElementById('refreshQrBtn');
+    
+    try {
+        const response = await fetch('/api/qrcode/status/' + currentSessionId);
+        const result = await response.json();
+        
+        if (result.code === 200) {
+            const status = result.data.status;
+            
+            if (status === 'pending') {
+                // 等待扫码
+            } else if (status === 'confirmed') {
+                // 已确认，执行登录
+                stopQRStatusCheck();
+                qrStatus.innerHTML = '<p class="text-success"><i class="bi bi-check-circle"></i> 扫码成功，正在登录...</p>';
+                doQRLogin();
+            } else if (status === 'expired') {
+                stopQRStatusCheck();
+                qrStatus.innerHTML = '<p class="text-warning"><i class="bi bi-clock"></i> 二维码已过期</p>';
+                refreshBtn.style.display = 'inline-block';
+            }
+        }
+    } catch (error) {
+        console.error(error);
+    }
+}
+
+async function doQRLogin() {
+    if (!currentSessionId) {
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/qrcode/doLogin/' + currentSessionId, {
+            method: 'POST',
+            credentials: 'same-origin'
+        });
+        
+        const result = await response.json();
+        
+        if (result.code === 200) {
+            const qrStatus = document.getElementById('qrStatus');
+            qrStatus.innerHTML = '<p class="text-success"><i class="bi bi-check-circle"></i> 登录成功，正在跳转...</p>';
+            setTimeout(function() {
+                window.location.href = result.data.redirect || '/';
+            }, 500);
+        }
+    } catch (error) {
+        console.error(error);
+        const qrStatus = document.getElementById('qrStatus');
+        qrStatus.innerHTML = '<p class="text-danger"><i class="bi bi-exclamation-circle"></i> 登录失败，请重试</p>';
+        document.getElementById('refreshQrBtn').style.display = 'inline-block';
+    }
+}
+    </script>
+    
+    <footer class="text-center text-white mt-4" style="opacity: 0.8; font-size: 12px;">
+        <div class="container">
+            <p class="mb-1">
+                Copyright © {$year_range} {$settings['copyright_owner']|default='炒股记录管理系统'} All Rights Reserved.
+            </p>
+            <p class="mb-0">
+                {if condition="!empty($settings['icp_number'])"}
+                <a href="https://beian.miit.gov.cn/" target="_blank" class="text-white text-decoration-none">{$settings['icp_number']}</a>
+                {/if}
+                {if condition="!empty($settings['police_icp_number'])"}
+                <span class="mx-2">|</span>
+                <a href="http://www.beian.gov.cn/" target="_blank" class="text-white text-decoration-none">
+                    <img src="https://img.alicdn.com/tfs/TB1..50QpXXXXX7XpXXXXXXXXXX-40-40.png" style="width: 14px; height: 14px; vertical-align: middle;" alt="公安备案">
+                    {$settings['police_icp_number']}
+                </a>
+                {/if}
+            </p>
+        </div>
+    </footer>
+</body>
+</html>
