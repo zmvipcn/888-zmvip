@@ -2,11 +2,23 @@ package cn.zmvip.z888.utils;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
 import android.text.TextUtils;
+import android.util.Base64;
 import android.util.Log;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+
+import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import java.util.Arrays;
+
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 
 import cn.zmvip.z888.ZMVIPApplication;
 
@@ -14,6 +26,14 @@ public class PreferenceManager {
     
     private static final String TAG = "PreferenceManager";
     private static final String PREF_NAME = "zmvip_888_prefs";
+    private static final String KEY_SAVED_PASSWORD = "saved_password";
+    private static final String KEY_SAVED_PASSWORD_ENCRYPTED = "saved_password_enc";
+    private static final String KEY_ACCOUNT_PASSWORD_ENCRYPTED = "password_enc";
+    private static final String CREDENTIAL_KEYSTORE = "AndroidKeyStore";
+    private static final String CREDENTIAL_KEY_ALIAS = "zmvip_credential_key";
+    private static final String CREDENTIAL_TRANSFORMATION = "AES/GCM/NoPadding";
+    private static final int CREDENTIAL_GCM_TAG_BITS = 128;
+    private static final int CREDENTIAL_IV_BYTES = 12;
     private static SharedPreferences preferences;
     
     public static void init(Context context) {
@@ -277,9 +297,28 @@ public class PreferenceManager {
     public static void setSavedPassword(String password) {
         try {
             SharedPreferences prefs = getPreferences();
-            if (prefs != null) {
-                prefs.edit().putString("saved_password", password).apply();
+            if (prefs == null) {
+                return;
             }
+            if (TextUtils.isEmpty(password)) {
+                prefs.edit()
+                        .remove(KEY_SAVED_PASSWORD)
+                        .remove(KEY_SAVED_PASSWORD_ENCRYPTED)
+                        .apply();
+                return;
+            }
+            String encrypted = encryptCredential(password);
+            if (TextUtils.isEmpty(encrypted)) {
+                prefs.edit()
+                        .remove(KEY_SAVED_PASSWORD)
+                        .remove(KEY_SAVED_PASSWORD_ENCRYPTED)
+                        .apply();
+                return;
+            }
+            prefs.edit()
+                    .putString(KEY_SAVED_PASSWORD_ENCRYPTED, encrypted)
+                    .remove(KEY_SAVED_PASSWORD)
+                    .apply();
         } catch (Exception e) {
             Log.e(TAG, "setSavedPassword失败", e);
         }
@@ -288,8 +327,17 @@ public class PreferenceManager {
     public static String getSavedPassword() {
         try {
             SharedPreferences prefs = getPreferences();
-            if (prefs != null) {
-                return prefs.getString("saved_password", "");
+            if (prefs == null) {
+                return "";
+            }
+            String encrypted = prefs.getString(KEY_SAVED_PASSWORD_ENCRYPTED, "");
+            if (!TextUtils.isEmpty(encrypted)) {
+                return decryptCredential(encrypted);
+            }
+            String legacy = prefs.getString(KEY_SAVED_PASSWORD, "");
+            if (!TextUtils.isEmpty(legacy)) {
+                setSavedPassword(legacy);
+                return legacy;
             }
         } catch (Exception e) {
             Log.e(TAG, "getSavedPassword失败", e);
@@ -297,6 +345,58 @@ public class PreferenceManager {
         return "";
     }
     
+    private static SecretKey getOrCreateCredentialKey() throws Exception {
+        KeyStore keyStore = KeyStore.getInstance(CREDENTIAL_KEYSTORE);
+        keyStore.load(null);
+        if (keyStore.containsAlias(CREDENTIAL_KEY_ALIAS)) {
+            return ((KeyStore.SecretKeyEntry) keyStore.getEntry(CREDENTIAL_KEY_ALIAS, null)).getSecretKey();
+        }
+        KeyGenerator keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, CREDENTIAL_KEYSTORE);
+        keyGenerator.init(new KeyGenParameterSpec.Builder(
+                CREDENTIAL_KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build());
+        return keyGenerator.generateKey();
+    }
+
+    private static String encryptCredential(String plainText) {
+        try {
+            SecretKey key = getOrCreateCredentialKey();
+            Cipher cipher = Cipher.getInstance(CREDENTIAL_TRANSFORMATION);
+            cipher.init(Cipher.ENCRYPT_MODE, key);
+            byte[] iv = cipher.getIV();
+            byte[] encrypted = cipher.doFinal(plainText.getBytes(StandardCharsets.UTF_8));
+            byte[] combined = new byte[iv.length + encrypted.length];
+            System.arraycopy(iv, 0, combined, 0, iv.length);
+            System.arraycopy(encrypted, 0, combined, iv.length, encrypted.length);
+            return Base64.encodeToString(combined, Base64.NO_WRAP);
+        } catch (Exception e) {
+            Log.e(TAG, "凭据加密失败", e);
+            return "";
+        }
+    }
+
+    private static String decryptCredential(String encoded) {
+        try {
+            byte[] combined = Base64.decode(encoded, Base64.NO_WRAP);
+            if (combined.length <= CREDENTIAL_IV_BYTES) {
+                return "";
+            }
+            byte[] iv = Arrays.copyOfRange(combined, 0, CREDENTIAL_IV_BYTES);
+            byte[] encrypted = Arrays.copyOfRange(combined, CREDENTIAL_IV_BYTES, combined.length);
+            Cipher cipher = Cipher.getInstance(CREDENTIAL_TRANSFORMATION);
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateCredentialKey(),
+                    new GCMParameterSpec(CREDENTIAL_GCM_TAG_BITS, iv));
+            return new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            Log.e(TAG, "凭据解密失败", e);
+            return "";
+        }
+    }
+
     public static void setHomeTab(String tab) {
         try {
             SharedPreferences prefs = getPreferences();
@@ -333,6 +433,8 @@ public class PreferenceManager {
                         .remove("signature")
                         .remove("session_id")
                         .remove("csrf_token")
+                        .remove("logged_in")
+                        .remove("auth_token")
                         .apply();
             }
         } catch (Exception e) {
@@ -403,7 +505,7 @@ public class PreferenceManager {
         try {
             SharedPreferences prefs = getPreferences();
             if (prefs != null) {
-                return prefs.getBoolean("logged_in", false) || getUserId() > 0;
+                return getUserId() > 0;
             }
         } catch (Exception e) {
             Log.e(TAG, "isLoggedIn失败", e);
@@ -417,7 +519,8 @@ public class PreferenceManager {
             if (prefs != null) {
                 prefs.edit()
                         .remove("saved_username")
-                        .remove("saved_password")
+                        .remove(KEY_SAVED_PASSWORD)
+                        .remove(KEY_SAVED_PASSWORD_ENCRYPTED)
                         .apply();
             }
         } catch (Exception e) {
@@ -506,6 +609,36 @@ public class PreferenceManager {
 
     private static final String KEY_ACCOUNT_LIST = "account_list";
 
+    private static JSONArray loadAccounts(SharedPreferences prefs) throws Exception {
+        String jsonStr = prefs.getString(KEY_ACCOUNT_LIST, "[]");
+        JSONArray accounts = new JSONArray(jsonStr);
+        boolean changed = false;
+
+        for (int i = 0; i < accounts.length(); i++) {
+            JSONObject acc = accounts.getJSONObject(i);
+            String legacyPassword = acc.optString("password", "");
+            String encryptedPassword = acc.optString(KEY_ACCOUNT_PASSWORD_ENCRYPTED, "");
+            if (!TextUtils.isEmpty(legacyPassword)) {
+                if (TextUtils.isEmpty(encryptedPassword)) {
+                    encryptedPassword = encryptCredential(legacyPassword);
+                    if (!TextUtils.isEmpty(encryptedPassword)) {
+                        acc.put(KEY_ACCOUNT_PASSWORD_ENCRYPTED, encryptedPassword);
+                        changed = true;
+                    }
+                }
+                if (!TextUtils.isEmpty(encryptedPassword)) {
+                    acc.remove("password");
+                    changed = true;
+                }
+            }
+        }
+
+        if (changed) {
+            prefs.edit().putString(KEY_ACCOUNT_LIST, accounts.toString()).apply();
+        }
+        return accounts;
+    }
+
     public static void saveCurrentAccount() {
         try {
             int userId = getUserId();
@@ -515,10 +648,11 @@ public class PreferenceManager {
             SharedPreferences prefs = getPreferences();
             if (prefs == null) return;
 
-            String savedPassword = prefs.getString("saved_password", "");
+            String savedPassword = getSavedPassword();
+            String encryptedPassword = TextUtils.isEmpty(savedPassword)
+                    ? "" : encryptCredential(savedPassword);
 
-            String jsonStr = prefs.getString(KEY_ACCOUNT_LIST, "[]");
-            JSONArray accounts = new JSONArray(jsonStr);
+            JSONArray accounts = loadAccounts(prefs);
 
             boolean found = false;
             for (int i = 0; i < accounts.length(); i++) {
@@ -527,8 +661,9 @@ public class PreferenceManager {
                     acc.put("username", username);
                     acc.put("logged_in", true);
                     acc.put("saved_at", System.currentTimeMillis());
-                    if (!TextUtils.isEmpty(savedPassword)) {
-                        acc.put("password", savedPassword);
+                    acc.remove("password");
+                    if (!TextUtils.isEmpty(encryptedPassword)) {
+                        acc.put(KEY_ACCOUNT_PASSWORD_ENCRYPTED, encryptedPassword);
                     }
                     found = true;
                     break;
@@ -541,8 +676,8 @@ public class PreferenceManager {
                 newAcc.put("username", username);
                 newAcc.put("logged_in", true);
                 newAcc.put("saved_at", System.currentTimeMillis());
-                if (!TextUtils.isEmpty(savedPassword)) {
-                    newAcc.put("password", savedPassword);
+                if (!TextUtils.isEmpty(encryptedPassword)) {
+                    newAcc.put(KEY_ACCOUNT_PASSWORD_ENCRYPTED, encryptedPassword);
                 }
                 accounts.put(newAcc);
             }
@@ -558,8 +693,7 @@ public class PreferenceManager {
             SharedPreferences prefs = getPreferences();
             if (prefs == null) return;
 
-            String jsonStr = prefs.getString(KEY_ACCOUNT_LIST, "[]");
-            JSONArray accounts = new JSONArray(jsonStr);
+            JSONArray accounts = loadAccounts(prefs);
 
             for (int i = 0; i < accounts.length(); i++) {
                 JSONObject acc = accounts.getJSONObject(i);
@@ -579,8 +713,15 @@ public class PreferenceManager {
         try {
             SharedPreferences prefs = getPreferences();
             if (prefs != null) {
-                String jsonStr = prefs.getString(KEY_ACCOUNT_LIST, "[]");
-                return new JSONArray(jsonStr);
+                JSONArray accounts = loadAccounts(prefs);
+                JSONArray sanitized = new JSONArray();
+                for (int i = 0; i < accounts.length(); i++) {
+                    JSONObject acc = new JSONObject(accounts.getJSONObject(i).toString());
+                    acc.remove("password");
+                    acc.remove(KEY_ACCOUNT_PASSWORD_ENCRYPTED);
+                    sanitized.put(acc);
+                }
+                return sanitized;
             }
         } catch (Exception e) {
             Log.e(TAG, "getAccountList失败", e);
@@ -593,8 +734,7 @@ public class PreferenceManager {
             SharedPreferences prefs = getPreferences();
             if (prefs == null) return;
 
-            String jsonStr = prefs.getString(KEY_ACCOUNT_LIST, "[]");
-            JSONArray accounts = new JSONArray(jsonStr);
+            JSONArray accounts = loadAccounts(prefs);
 
             JSONArray newAccounts = new JSONArray();
             for (int i = 0; i < accounts.length(); i++) {
@@ -633,10 +773,17 @@ public class PreferenceManager {
 
     public static String getAccountPassword(int targetUserId) {
         try {
-            JSONArray accounts = getAccountList();
+            SharedPreferences prefs = getPreferences();
+            if (prefs == null) return "";
+
+            JSONArray accounts = loadAccounts(prefs);
             for (int i = 0; i < accounts.length(); i++) {
                 JSONObject acc = accounts.getJSONObject(i);
                 if (acc.optInt("user_id") == targetUserId) {
+                    String encryptedPassword = acc.optString(KEY_ACCOUNT_PASSWORD_ENCRYPTED, "");
+                    if (!TextUtils.isEmpty(encryptedPassword)) {
+                        return decryptCredential(encryptedPassword);
+                    }
                     return acc.optString("password", "");
                 }
             }

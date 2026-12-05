@@ -19,9 +19,11 @@ import java.util.concurrent.Executors;
 
 import cn.zmvip.z888.BaseActivity;
 import cn.zmvip.z888.R;
+import cn.zmvip.z888.api.ApiClient;
 import cn.zmvip.z888.api.ApiConfig;
 import cn.zmvip.z888.api.ApiService;
 import cn.zmvip.z888.model.ApiResponse;
+import cn.zmvip.z888.service.MessagePollingService;
 import cn.zmvip.z888.ui.login.LoginActivity;
 import cn.zmvip.z888.utils.PreferenceManager;
 
@@ -152,15 +154,18 @@ public class SettingsNewActivity extends BaseActivity {
     }
     
     private void logout() {
+        final int userId = PreferenceManager.getUserId();
         executor.execute(() -> {
             try {
                 ApiService.logout();
             } catch (Exception e) {
                 e.printStackTrace();
             }
+            ApiClient.clearCookies();
+            stopService(new Intent(this, MessagePollingService.class));
+            PreferenceManager.markAccountLoggedOut(userId);
 
             runOnUiThread(() -> {
-                PreferenceManager.markAccountLoggedOut(PreferenceManager.getUserId());
                 PreferenceManager.clearUserData();
                 Intent intent = new Intent(this, LoginActivity.class);
                 intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);

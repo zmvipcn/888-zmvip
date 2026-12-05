@@ -39,6 +39,7 @@ import cn.zmvip.z888.model.AppVersion;
 import cn.zmvip.z888.ui.add.AddAssetActivity;
 import cn.zmvip.z888.ui.add.AddFragment;
 import cn.zmvip.z888.ui.add.AddTransferActivity;
+import cn.zmvip.z888.ui.login.LoginActivity;
 import cn.zmvip.z888.ui.more.MoreFragment;
 import cn.zmvip.z888.ui.profile.ProfileFragment;
 import cn.zmvip.z888.service.MessagePollingService;
@@ -86,7 +87,9 @@ public class MainActivity extends BaseActivity {
             android.util.Log.d("MainActivity", "setContentView完成");
             
             if (!PreferenceManager.isLoggedIn()) {
-                android.util.Log.d("MainActivity", "用户未登录，结束Activity");
+                Intent loginIntent = new Intent(this, LoginActivity.class);
+                loginIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                startActivity(loginIntent);
                 finish();
                 return;
             }
@@ -119,8 +122,6 @@ public class MainActivity extends BaseActivity {
             // 启动时检查更新
             checkUpdate();
             
-            // 暂时禁用消息轮询服务，避免导致崩溃
-            /*
             try {
                 Intent serviceIntent = new Intent(this, MessagePollingService.class);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -131,7 +132,6 @@ public class MainActivity extends BaseActivity {
             } catch (Exception e) {
                 e.printStackTrace();
             }
-            */
             
             android.util.Log.d("MainActivity", "MainActivity创建完成");
         } catch (Exception e) {

@@ -7,6 +7,7 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -14,6 +15,7 @@ import android.os.Looper;
 
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
+import androidx.core.app.ServiceCompat;
 
 import java.lang.ref.WeakReference;
 import java.util.HashMap;
@@ -74,7 +76,13 @@ public class MessagePollingService extends Service {
             isRunning = true;
             
             createNotificationChannel();
-            startForeground(NOTIFICATION_ID, createForegroundNotification());
+            Notification foregroundNotification = createForegroundNotification();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ServiceCompat.startForeground(this, NOTIFICATION_ID, foregroundNotification,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+            } else {
+                startForeground(NOTIFICATION_ID, foregroundNotification);
+            }
             
             startPolling();
         } catch (Exception e) {

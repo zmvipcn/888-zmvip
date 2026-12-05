@@ -103,10 +103,6 @@ public class PersistentCookieJar implements CookieJar {
     @Override
     public void saveFromResponse(HttpUrl url, List<Cookie> cookies) {
         ensureInitialized();
-        android.util.Log.d("CookieJar", "保存 Cookie - URL: " + url + ", Cookie 数量: " + cookies.size());
-        for (Cookie cookie : cookies) {
-            android.util.Log.d("CookieJar", "  Cookie: " + cookie.name() + "=" + cookie.value());
-        }
         
         String host = url.host();
         List<Cookie> existingCookies = cookieStore.get(host);
@@ -142,7 +138,6 @@ public class PersistentCookieJar implements CookieJar {
         ensureInitialized();
         List<Cookie> cookies = cookieStore.get(url.host());
         if (cookies == null) {
-            android.util.Log.d("CookieJar", "加载 Cookie - URL: " + url + ", 无 Cookie");
             return new ArrayList<>();
         }
         
@@ -158,14 +153,17 @@ public class PersistentCookieJar implements CookieJar {
             }
         }
         
-        android.util.Log.d("CookieJar", "加载 Cookie - URL: " + url + ", Cookie 数量: " + validCookies.size());
-        for (Cookie cookie : validCookies) {
-            android.util.Log.d("CookieJar", "  Cookie: " + cookie.name() + "=" + cookie.value());
-        }
-        
         return validCookies;
     }
     
+    public void clear() {
+        ensureInitialized();
+        cookieStore.clear();
+        if (prefs != null) {
+            prefs.edit().clear().apply();
+        }
+    }
+
     public static String getCookieStringForUrl(String url) {
         StringBuilder cookieString = new StringBuilder();
         try {

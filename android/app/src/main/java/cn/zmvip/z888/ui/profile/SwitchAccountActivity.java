@@ -25,7 +25,9 @@ import cn.zmvip.z888.model.LoginResponse;
 import cn.zmvip.z888.model.User;
 import cn.zmvip.z888.ui.login.LoginActivity;
 import cn.zmvip.z888.ui.main.MainActivity;
+import cn.zmvip.z888.api.ApiClient;
 import cn.zmvip.z888.api.ApiService;
+import cn.zmvip.z888.service.MessagePollingService;
 import cn.zmvip.z888.utils.PreferenceManager;
 
 public class SwitchAccountActivity extends BaseActivity {
@@ -181,7 +183,8 @@ public class SwitchAccountActivity extends BaseActivity {
         executor.execute(() -> {
             try {
                 PreferenceManager.clearAuthData();
-                PreferenceManager.switchToAccount(targetUserId, targetUsername);
+                ApiClient.clearCookies();
+                stopService(new Intent(this, MessagePollingService.class));
 
                 String accountPassword = PreferenceManager.getAccountPassword(targetUserId);
 
@@ -199,7 +202,6 @@ public class SwitchAccountActivity extends BaseActivity {
                                 PreferenceManager.setAvatar(user.getAvatar());
                             }
                             PreferenceManager.setLoggedIn(true);
-                            PreferenceManager.saveCurrentAccount();
                             runOnUiThread(() -> {
                                 Toast.makeText(SwitchAccountActivity.this, "已切换到 " + targetUsername, Toast.LENGTH_SHORT).show();
                                 Intent intent = new Intent(SwitchAccountActivity.this, MainActivity.class);
@@ -212,6 +214,7 @@ public class SwitchAccountActivity extends BaseActivity {
                     }
                 }
 
+                PreferenceManager.clearUserData();
                 runOnUiThread(() -> {
                     Toast.makeText(SwitchAccountActivity.this, "该账号需要重新登录", Toast.LENGTH_LONG).show();
                     Intent intent = new Intent(this, LoginActivity.class);

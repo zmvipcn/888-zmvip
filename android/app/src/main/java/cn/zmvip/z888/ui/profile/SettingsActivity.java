@@ -24,9 +24,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import cn.zmvip.z888.R;
+import cn.zmvip.z888.api.ApiClient;
 import cn.zmvip.z888.api.ApiConfig;
 import cn.zmvip.z888.api.ApiService;
 import cn.zmvip.z888.model.ApiResponse;
+import cn.zmvip.z888.service.MessagePollingService;
 import cn.zmvip.z888.ui.login.LoginActivity;
 import cn.zmvip.z888.utils.PreferenceManager;
 
@@ -147,13 +149,11 @@ public class SettingsActivity extends BaseActivity {
         executor.execute(() -> {
             try {
                 String response = ApiService.get(ApiConfig.API_USER_INFO);
-                android.util.Log.d("SettingsActivity", "获取用户信息响应：" + response);
                 Type type = new TypeToken<ApiResponse<cn.zmvip.z888.model.User>>(){}.getType();
                 ApiResponse<cn.zmvip.z888.model.User> apiResponse = gson.fromJson(response, type);
                 
-                if (apiResponse.isSuccess() && apiResponse.getData() != null) {
+                if (apiResponse != null && apiResponse.isSuccess() && apiResponse.getData() != null) {
                     cn.zmvip.z888.model.User user = apiResponse.getData();
-                    android.util.Log.d("SettingsActivity", "获取用户信息成功：realName=" + user.getRealName() + ", signature=" + user.getSignature());
                     runOnUiThread(() -> {
                         if (etRealName != null && user.getRealName() != null) {
                             etRealName.setText(user.getRealName());
@@ -200,12 +200,16 @@ public class SettingsActivity extends BaseActivity {
     }
     
     private void logout() {
+        final int userId = PreferenceManager.getUserId();
         executor.execute(() -> {
             try {
                 ApiService.logout();
             } catch (Exception e) {
                 e.printStackTrace();
             }
+            ApiClient.clearCookies();
+            stopService(new Intent(this, MessagePollingService.class));
+            PreferenceManager.markAccountLoggedOut(userId);
             
             runOnUiThread(() -> {
                 PreferenceManager.clearUserData();

@@ -79,13 +79,11 @@ public class ProfileActivity extends BaseActivity {
         executor.execute(() -> {
             try {
                 String response = ApiService.get(ApiConfig.API_USER_INFO);
-                android.util.Log.d("ProfileActivity", "获取用户信息响应：" + response);
                 Type type = new TypeToken<ApiResponse<cn.zmvip.z888.model.User>>(){}.getType();
                 ApiResponse<cn.zmvip.z888.model.User> apiResponse = gson.fromJson(response, type);
                 
-                if (apiResponse.isSuccess() && apiResponse.getData() != null) {
+                if (apiResponse != null && apiResponse.isSuccess() && apiResponse.getData() != null) {
                     cn.zmvip.z888.model.User user = apiResponse.getData();
-                    android.util.Log.d("ProfileActivity", "获取用户信息成功：realName=" + user.getRealName() + ", signature=" + user.getSignature());
                     runOnUiThread(() -> {
                         if (etRealName != null && user.getRealName() != null) {
                             etRealName.setText(user.getRealName());

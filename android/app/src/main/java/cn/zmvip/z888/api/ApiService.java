@@ -47,51 +47,44 @@ public class ApiService {
         return ApiClient.getClient();
     }
     
+    private static String readResponseBody(Response response) throws IOException {
+        if (response.body() == null) {
+            throw new IOException("Empty response: " + response.code());
+        }
+        String body = response.body().string();
+        if (body == null || body.trim().isEmpty()) {
+            throw new IOException("Empty response: " + response.code());
+        }
+        String trimmed = body.trim();
+        boolean isJson = trimmed.startsWith("{") || trimmed.startsWith("[");
+        if (!response.isSuccessful() && !isJson) {
+            throw new IOException("Request failed: " + response.code());
+        }
+        return body;
+    }
+
     public static String get(String url) throws IOException {
         String fullUrl = url.startsWith("http") ? url : ApiConfig.BASE_URL + url;
-        android.util.Log.d("ApiService", "GET 请求: " + fullUrl);
         Request request = new Request.Builder()
                 .url(fullUrl)
                 .get()
                 .build();
         
         try (Response response = getClient().newCall(request).execute()) {
-            android.util.Log.d("ApiService", "GET 响应状态码: " + response.code());
-            if (response.isSuccessful() && response.body() != null) {
-                String body = response.body().string();
-                android.util.Log.d("ApiService", "GET 响应内容: " + body);
-                return body;
-            }
-            throw new IOException("Request failed: " + response.code());
+            return readResponseBody(response);
         }
     }
     
     private static String post(String url, Map<String, String> params) throws IOException {
         String fullUrl = url.startsWith("http") ? url : ApiConfig.BASE_URL + url;
-        android.util.Log.d("ApiService", "POST 请求: " + fullUrl);
-        android.util.Log.d("ApiService", "POST 参数数量: " + (params != null ? params.size() : 0));
         
         FormBody.Builder formBuilder = new FormBody.Builder();
         if (params != null) {
             for (Map.Entry<String, String> entry : params.entrySet()) {
-                String value = entry.getValue();
-                if (entry.getKey().equals("password")) {
-                    value = "***";
-                }
-                android.util.Log.d("ApiService", "  " + entry.getKey() + ": [" + value + "]");
                 formBuilder.add(entry.getKey(), entry.getValue());
             }
         }
         FormBody formBody = formBuilder.build();
-        
-        android.util.Log.d("ApiService", "表单内容大小: " + formBody.size());
-        for (int i = 0; i < formBody.size(); i++) {
-            String value = formBody.value(i);
-            if (formBody.name(i).equals("password")) {
-                value = "***";
-            }
-            android.util.Log.d("ApiService", "  表单 " + formBody.name(i) + ": [" + value + "]");
-        }
         
         Request request = new Request.Builder()
                 .url(fullUrl)
@@ -99,21 +92,13 @@ public class ApiService {
                 .build();
         
         try (Response response = getClient().newCall(request).execute()) {
-            android.util.Log.d("ApiService", "POST 响应状态码: " + response.code());
-            if (response.isSuccessful() && response.body() != null) {
-                String body = response.body().string();
-                android.util.Log.d("ApiService", "POST 响应内容: " + body);
-                return body;
-            }
-            throw new IOException("Request failed: " + response.code());
+            return readResponseBody(response);
         }
     }
     
     private static String postJson(String url, Object data) throws IOException {
         String fullUrl = url.startsWith("http") ? url : ApiConfig.BASE_URL + url;
         String json = gson.toJson(data);
-        android.util.Log.d("ApiService", "POST JSON URL: " + fullUrl);
-        android.util.Log.d("ApiService", "POST JSON: " + json);
         RequestBody body = RequestBody.create(json, JSON);
         
         Request request = new Request.Builder()
@@ -123,18 +108,11 @@ public class ApiService {
                 .build();
         
         try (Response response = getClient().newCall(request).execute()) {
-            android.util.Log.d("ApiService", "JSON 响应状态码: " + response.code());
-            if (response.isSuccessful() && response.body() != null) {
-                String bodyStr = response.body().string();
-                android.util.Log.d("ApiService", "JSON 响应内容: " + bodyStr);
-                return bodyStr;
-            }
-            throw new IOException("Request failed: " + response.code());
+            return readResponseBody(response);
         }
     }
     
     public static String getCsrfTokenFromLoginPage() throws IOException {
-        android.util.Log.d("ApiService", "访问登录页面获取 CSRF token: " + ApiConfig.LOGIN_PAGE_URL);
         Request request = new Request.Builder()
                 .url(ApiConfig.LOGIN_PAGE_URL)
                 .get()
@@ -144,7 +122,6 @@ public class ApiService {
                 String html = response.body().string();
                 String csrfToken = extractCsrfToken(html);
                 if (csrfToken != null) {
-                    android.util.Log.d("ApiService", "从登录页面获取 CSRF token: " + csrfToken);
                     cn.zmvip.z888.utils.PreferenceManager.setCsrfToken(csrfToken);
                     return csrfToken;
                 }
@@ -193,15 +170,12 @@ public class ApiService {
     }
     
     public static ApiResponse<Map<String, String>> getCsrfToken() throws IOException {
-        android.util.Log.d("ApiService", "获取 CSRF token: " + ApiConfig.BASE_URL + ApiConfig.API_CSRF_TOKEN);
         String response = get(ApiConfig.API_CSRF_TOKEN);
-        android.util.Log.d("ApiService", "CSRF token 响应: " + response);
         Type type = new TypeToken<ApiResponse<Map<String, String>>>(){}.getType();
         ApiResponse<Map<String, String>> result = gson.fromJson(response, type);
         if (result != null && result.isSuccess() && result.getData() != null) {
             String token = result.getData().get("token");
             if (token != null) {
-                android.util.Log.d("ApiService", "保存 CSRF token: " + token);
                 cn.zmvip.z888.utils.PreferenceManager.setCsrfToken(token);
             }
         }
@@ -306,7 +280,6 @@ public class ApiService {
     @SuppressWarnings("unchecked")
     public static ApiResponse<List<Friend>> getFriends() throws IOException {
         String response = get(ApiConfig.API_FRIENDS_LIST);
-        android.util.Log.d("ApiService", "getFriends 原始响应: " + response);
         
         try {
             // 直接解析为 ApiResponse<List<Friend>>
@@ -314,13 +287,7 @@ public class ApiService {
             ApiResponse<List<Friend>> result = gson.fromJson(response, type);
             
             if (result != null) {
-                if (result.isSuccess()) {
-                    android.util.Log.d("ApiService", "getFriends 解析成功，好友数量: " + (result.getData() != null ? result.getData().size() : 0));
                     return result;
-                } else {
-                    android.util.Log.d("ApiService", "getFriends 响应失败: " + result.getMessage());
-                    return result;
-                }
             }
             
             return new ApiResponse<>(500, "无法解析好友数据", null);
@@ -369,10 +336,7 @@ public class ApiService {
                 .build();
         
         try (Response response = client.newCall(request).execute()) {
-            if (!response.isSuccessful()) {
-                throw new IOException("Unexpected code " + response);
-            }
-            String responseBody = response.body() != null ? response.body().string() : "";
+            String responseBody = readResponseBody(response);
             Type type = new TypeToken<ApiResponse<List<ChatMessage>>>(){}.getType();
             return gson.fromJson(responseBody, type);
         }
@@ -864,7 +828,6 @@ public class ApiService {
     
     public static ApiResponse<AppVersion> getAppInfo() throws IOException {
         String response = get(ApiConfig.API_APP_INFO);
-        android.util.Log.d("ApiService", "getAppInfo 原始响应: " + response);
         
         Type type = new TypeToken<ApiResponse<Map<String, Object>>>(){}.getType();
         ApiResponse<Map<String, Object>> apiResponse = gson.fromJson(response, type);
@@ -1104,7 +1067,8 @@ public class ApiService {
     }
 
     public static ApiResponse<Map<String, Object>> getUserInfoByUsername(String username) throws IOException {
-        String url = ApiConfig.BASE_URL + "/api/user-info-by-username?username=" + username;
+        String url = ApiConfig.BASE_URL + "/api/user-info-by-username?username="
+                + java.net.URLEncoder.encode(username, "UTF-8");
         String response = get(url);
         Type type = new TypeToken<ApiResponse<Map<String, Object>>>(){}.getType();
         return gson.fromJson(response, type);

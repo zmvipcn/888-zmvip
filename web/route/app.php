@@ -93,6 +93,7 @@ Route::group('api', function() {
     Route::get('indices', 'api/getIndices');
     Route::get('userInfo', 'api/userInfo');
     Route::get('user-info', 'api/getUserInfo');
+    Route::get('user-info-by-username', 'api/getUserInfoByUsername');
     Route::get('csrfToken', 'api/csrfToken');
     Route::get('csrf-token', 'api/getCsrfToken');
     Route::get('friend-info', 'api/friendInfo');
@@ -127,6 +128,9 @@ Route::group('api', function() {
     Route::get('help/docs', 'api/getHelpDocs');
     Route::get('donate/info', 'api/getDonateInfo');
     Route::get('stock-data', 'api/getStockData');
+    Route::get('getStockWatchlist', 'api/getStockWatchlist');
+    Route::get('getStockHoldings', 'api/getStockHoldings');
+    Route::get('getStockTransactions', 'api/getStockTransactions');
     Route::get('trading-notes/get', 'api/getTradingNote');
     Route::get('my-dividends', 'api/getMyDividends');
     Route::get('getMyDividends', 'api/getMyDividends');

@@ -194,9 +194,6 @@ public class LoginActivity extends BaseActivity {
                 tilPassword.getEditText().getText().toString().trim() : "";
         }
 
-        android.util.Log.d("LoginDebug", "输入的账号: [" + username + "]");
-        android.util.Log.d("LoginDebug", "输入的密码: [" + password + "]");
-
         if (tilUsername != null) {
             tilUsername.setError(null);
         }
@@ -236,10 +233,7 @@ public class LoginActivity extends BaseActivity {
 
         executor.execute(() -> {
             try {
-                android.util.Log.d("LoginDebug", "开始登录流程");
-
                 ApiResponse<LoginResponse> response = ApiService.login(finalUsername, finalPassword);
-                android.util.Log.d("LoginDebug", "登录响应: " + response);
 
                 runOnUiThread(() -> {
                     if (progressBar != null) {
@@ -249,7 +243,7 @@ public class LoginActivity extends BaseActivity {
                         btnLogin.setEnabled(true);
                     }
 
-                    if (response.isSuccess()) {
+                    if (response != null && response.isSuccess()) {
                         LoginResponse loginResponse = response.getData();
                         if (loginResponse != null && loginResponse.getUser() != null) {
                             User user = loginResponse.getUser();
