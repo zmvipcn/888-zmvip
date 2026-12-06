@@ -39,7 +39,8 @@ class Notifications extends BaseController
             'delete_request' => 'bi-trash',
             'delete_confirmed' => 'bi-trash',
             'transfer_cancelled' => 'bi-x-circle',
-            'delete_cancelled' => 'bi-arrow-counterclockwise'
+            'delete_cancelled' => 'bi-arrow-counterclockwise',
+            'app_update' => 'bi-cloud-arrow-down'
         ];
         
         foreach ($notifications as &$n) {

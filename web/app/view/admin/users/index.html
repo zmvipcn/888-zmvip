@@ -9,8 +9,14 @@
     </div>
     <div class="card-body">
         <form method="get" class="mb-3">
-            <div class="input-group" style="max-width:400px">
+            <div class="input-group" style="max-width:600px">
                 <input type="text" class="form-control" name="search" value="{$searchTerm}" placeholder="搜索用户...">
+                <select class="form-select" name="push_group" style="max-width:160px">
+                    <option value="">全部推送分组</option>
+                    <option value="test" {if condition="$pushGroup=='test'"}selected{/if}>测试用户</option>
+                    <option value="early" {if condition="$pushGroup=='early'"}selected{/if}>尝鲜用户</option>
+                    <option value="formal" {if condition="$pushGroup=='formal'"}selected{/if}>正式用户</option>
+                </select>
                 <button type="submit" class="btn btn-outline-primary">
                     <i class="bi bi-search"></i>
                 </button>
@@ -29,6 +35,7 @@
                         <th>手机</th>
                         <th>邮箱</th>
                         <th>角色</th>
+                        <th>推送分组</th>
                         <th>状态</th>
                         <th>注册时间</th>
                         <th>操作</th>
@@ -61,6 +68,13 @@
                             {/if}
                         </td>
                         <td>
+                            {switch $user['push_group']}
+                                {case test}<span class="badge bg-warning text-dark">测试用户</span>{/case}
+                                {case early}<span class="badge bg-info text-dark">尝鲜用户</span>{/case}
+                                {default /}<span class="badge bg-success">正式用户</span>
+                            {/switch}
+                        </td>
+                        <td>
                             {if condition="$user['id'] == 1000"}
                             <span class="badge bg-success">永久启用</span>
                             {else}
@@ -75,7 +89,7 @@
                                 <a href="/admin/users/view/{$user.id}" class="btn btn-outline-info" title="查看用户详情">
                                     <i class="bi bi-eye"></i>
                                 </a>
-                                <button type="button" class="btn btn-outline-primary" onclick="event.stopPropagation(); editUser({$user.id}, '{$user.username}', '{$user.real_name}', '{$user.phone}', '{$user.email}', '{$user.signature}', '{$user.role}', {$user.status})">
+                                <button type="button" class="btn btn-outline-primary" onclick="event.stopPropagation(); editUser({$user.id}, '{$user.username}', '{$user.real_name}', '{$user.phone}', '{$user.email}', '{$user.signature}', '{$user.role}', '{$user.push_group}', {$user.status})">
                                     <i class="bi bi-pencil"></i>
                                 </button>
                                 <button type="button" class="btn btn-outline-warning" onclick="event.stopPropagation(); resetPassword({$user.id})">
@@ -150,6 +164,15 @@
                         </select>
                     </div>
                     <div class="mb-3">
+                        <label class="form-label">推送分组</label>
+                        <select class="form-select" name="push_group">
+                            <option value="formal" selected>正式用户</option>
+                            <option value="early">尝鲜用户</option>
+                            <option value="test">测试用户</option>
+                        </select>
+                        <div class="form-text">创建用户默认为“正式用户”</div>
+                    </div>
+                    <div class="mb-3">
                         <label class="form-label">二级密码确认</label>
                         <input type="password" class="form-control" name="second_password" placeholder="请输入您的二级密码" required>
                         <small class="text-muted">添加用户需要验证您的二级密码</small>
@@ -208,6 +231,14 @@
                         <div id="role_protected_tip" class="form-text text-danger" style="display:none;">
                             <i class="bi bi-shield-lock"></i> 超级管理员角色不可更改
                         </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">推送分组</label>
+                        <select class="form-select" name="push_group" id="edit_push_group">
+                            <option value="formal">正式用户</option>
+                            <option value="early">尝鲜用户</option>
+                            <option value="test">测试用户</option>
+                        </select>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">状态</label>
@@ -331,7 +362,7 @@
 {/block}
 {block name="script"}
 <script>
-function editUser(id, username, realName, phone, email, signature, role, status) {
+function editUser(id, username, realName, phone, email, signature, role, pushGroup, status) {
     document.getElementById('edit_user_id').value = id;
     document.getElementById('edit_username').value = username;
     document.getElementById('edit_real_name').value = realName || '';
@@ -339,6 +370,7 @@ function editUser(id, username, realName, phone, email, signature, role, status)
     document.getElementById('edit_email').value = email || '';
     document.getElementById('edit_signature').value = signature || '';
     document.getElementById('edit_role').value = role;
+    document.getElementById('edit_push_group').value = pushGroup || 'formal';
     document.getElementById('edit_status').value = status;
     
     updateEditSignatureCount();

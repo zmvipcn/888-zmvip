@@ -8,6 +8,7 @@ use think\facade\View;
 use think\facade\Session;
 use think\facade\Request;
 use app\service\OssService;
+use app\service\AppPushService;
 
 class Files extends BaseController
 {
@@ -28,7 +29,10 @@ class Files extends BaseController
         $query = Db::table('file_management')
             ->alias('f')
             ->leftJoin('users u', 'f.user_id = u.id')
-            ->field('f.*, u.username, u.real_name');
+            ->field('f.*, u.username, u.real_name')
+            // APP文件仅在下方“APP版本管理”列表中展示，不在普通文件列表显示
+            ->whereRaw("(f.file_type IS NULL OR f.file_type <> 'app')")
+            ->whereRaw("(f.module IS NULL OR f.module <> 'app')");
 
         if ($fileType) {
             $query->where('f.file_type', $fileType);
@@ -233,7 +237,43 @@ class Files extends BaseController
             'updated_at' => date('Y-m-d H:i:s')
         ]);
 
+        // 自动发布的APP自动推送给“测试用户”
+        try {
+            AppPushService::pushVersion($versionId, ['test']);
+        } catch (\Throwable $e) {
+        }
+
         return jsonResponse(['id' => $versionId], 200, 'APP上传成功');
+    }
+
+    public function pushApp()
+    {
+        $currentUser = getCurrentUser();
+        if (!$currentUser || $currentUser['role'] !== 'admin') {
+            return jsonResponse([], 401, '无权限');
+        }
+
+        $id = intval($this->request->post('id', 0));
+        if ($id <= 0) {
+            return jsonResponse([], 400, '无效的ID');
+        }
+
+        $groups = $this->request->post('groups', []);
+        if (is_string($groups)) {
+            $groups = array_filter(explode(',', $groups));
+        }
+        if (!is_array($groups)) {
+            $groups = [];
+        }
+
+        $result = AppPushService::pushVersion($id, $groups);
+        if (empty($result['success'])) {
+            return jsonResponse($result, 400, $result['message'] ?? '推送失败');
+        }
+
+        logOperation('admin_push_app', 'admin', "推送APP版本 ID: {$id}，分组: " . implode(',', array_keys($result['groups'])));
+
+        return jsonResponse($result, 200, '推送完成');
     }
 
     public function deleteApp()

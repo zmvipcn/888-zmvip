@@ -29,6 +29,10 @@ class Users extends BaseController
                 $phone = sanitizeInput($this->request->post('phone', ''));
                 $email = sanitizeInput($this->request->post('email', ''));
                 $role = $this->request->post('role', 'user');
+                $pushGroup = $this->request->post('push_group', 'formal');
+                if (!in_array($pushGroup, ['test', 'early', 'formal'], true)) {
+                    $pushGroup = 'formal';
+                }
                 $secondPassword = $this->request->post('second_password', '');
                 
                 $adminUser = Db::table('users')->where('id', Session::get('user_id'))->find();
@@ -57,6 +61,7 @@ class Users extends BaseController
                             'phone' => $phone,
                             'email' => $email,
                             'role' => $role,
+                            'push_group' => $pushGroup,
                             'status' => 1,
                             'created_at' => date('Y-m-d H:i:s'),
                             'updated_at' => date('Y-m-d H:i:s')
@@ -75,6 +80,10 @@ class Users extends BaseController
                 $signature = sanitizeInput($this->request->post('signature', ''));
                 $role = $this->request->post('role', 'user');
                 $status = intval($this->request->post('status', 1));
+                $pushGroup = $this->request->post('push_group', 'formal');
+                if (!in_array($pushGroup, ['test', 'early', 'formal'], true)) {
+                    $pushGroup = 'formal';
+                }
                 
                 if ($userId > 0) {
                     if ($userId == 1000) {
@@ -94,6 +103,7 @@ class Users extends BaseController
                                 'email' => $email,
                                 'signature' => $signature,
                                 'role' => $role,
+                                'push_group' => $pushGroup,
                                 'status' => $status,
                                 'updated_at' => date('Y-m-d H:i:s')
                             ]);
@@ -245,11 +255,18 @@ class Users extends BaseController
         $page = max(1, intval($this->request->get('page', 1)));
         $pageSize = 20;
         $searchTerm = $this->request->get('search', '');
+        $pushGroupFilter = $this->request->get('push_group', '');
+        if (!in_array($pushGroupFilter, ['test', 'early', 'formal'], true)) {
+            $pushGroupFilter = '';
+        }
         
         $query = Db::table('users');
         if (!empty($searchTerm)) {
             $query->whereRaw('id = ? OR username LIKE ? OR real_name LIKE ? OR phone LIKE ? OR email LIKE ?', 
                 [intval($searchTerm), "%{$searchTerm}%", "%{$searchTerm}%", "%{$searchTerm}%", "%{$searchTerm}%"]);
+        }
+        if ($pushGroupFilter !== '') {
+            $query->where('push_group', $pushGroupFilter);
         }
         
         $totalCount = $query->count();
@@ -260,6 +277,9 @@ class Users extends BaseController
         if (!empty($searchTerm)) {
             $query->whereRaw('id = ? OR username LIKE ? OR real_name LIKE ? OR phone LIKE ? OR email LIKE ?', 
                 [intval($searchTerm), "%{$searchTerm}%", "%{$searchTerm}%", "%{$searchTerm}%", "%{$searchTerm}%"]);
+        }
+        if ($pushGroupFilter !== '') {
+            $query->where('push_group', $pushGroupFilter);
         }
         
         $users = $query->order('id', 'asc')
@@ -277,6 +297,9 @@ class Users extends BaseController
         ];
         
         $extraParams = '&search=' . urlencode($searchTerm);
+        if ($pushGroupFilter !== '') {
+            $extraParams .= '&push_group=' . urlencode($pushGroupFilter);
+        }
         
         $currentUser = getCurrentUser();
         
@@ -286,6 +309,7 @@ class Users extends BaseController
             'users' => $users,
             'pagination' => $pagination,
             'searchTerm' => $searchTerm,
+            'pushGroup' => $pushGroupFilter,
             'extraParams' => $extraParams,
             'success' => $success,
             'error' => $error,

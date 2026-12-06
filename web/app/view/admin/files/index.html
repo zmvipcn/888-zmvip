@@ -19,7 +19,6 @@
                             <option value="image" {if condition="$fileType=='image'"}selected{/if}>图片</option>
                             <option value="video" {if condition="$fileType=='video'"}selected{/if}>视频</option>
                             <option value="document" {if condition="$fileType=='document'"}selected{/if}>文档</option>
-                            <option value="app" {if condition="$fileType=='app'"}selected{/if}>APP</option>
                             <option value="other" {if condition="$fileType=='other'"}selected{/if}>其他</option>
                         </select>
                     </div>
@@ -28,7 +27,6 @@
                             <option value="">全部模块</option>
                             <option value="chat" {if condition="$module=='chat'"}selected{/if}>聊天</option>
                             <option value="avatar" {if condition="$module=='avatar'"}selected{/if}>头像</option>
-                            <option value="app" {if condition="$module=='app'"}selected{/if}>APP</option>
                             <option value="other" {if condition="$module=='other'"}selected{/if}>其他</option>
                         </select>
                     </div>
@@ -137,8 +135,9 @@
                                 <th>更新说明</th>
                                 <th>强制更新</th>
                                 <th>状态</th>
+                                <th>推送状态</th>
                                 <th>发布时间</th>
-                                <th width="150">操作</th>
+                                <th width="190">操作</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -175,6 +174,23 @@
                                     <span class="badge bg-secondary">禁用</span>
                                     {/if}
                                 </td>
+                                <td>
+                                    {if condition="$app['push_test']"}
+                                    <span class="badge bg-success" title="已推送测试用户">测试</span>
+                                    {else}
+                                    <span class="badge bg-secondary" title="未推送测试用户">测试</span>
+                                    {/if}
+                                    {if condition="$app['push_early']"}
+                                    <span class="badge bg-success" title="已推送尝鲜用户">尝鲜</span>
+                                    {else}
+                                    <span class="badge bg-secondary" title="未推送尝鲜用户">尝鲜</span>
+                                    {/if}
+                                    {if condition="$app['push_formal']"}
+                                    <span class="badge bg-success" title="已推送正式用户">正式</span>
+                                    {else}
+                                    <span class="badge bg-secondary" title="未推送正式用户">正式</span>
+                                    {/if}
+                                </td>
                                 <td>{$app.created_at}</td>
                                 <td>
                                     <div class="btn-group btn-group-sm">
@@ -183,6 +199,9 @@
                                         </a>
                                         <button type="button" class="btn btn-outline-info" onclick="viewAppDetail({$app.id})" title="详情">
                                             <i class="bi bi-eye"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-warning" onclick="openPushModal({$app.id})" title="推送管理">
+                                            <i class="bi bi-send"></i>
                                         </button>
                                         <button type="button" class="btn btn-outline-danger" onclick="deleteApp({$app.id})" title="删除">
                                             <i class="bi bi-trash"></i>
@@ -210,6 +229,38 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="pushAppModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-send"></i> 推送管理</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="push_app_id">
+                <div id="push_app_info" class="alert alert-info py-2"></div>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" value="test" id="push_group_test">
+                    <label class="form-check-label" for="push_group_test">测试用户 <span class="text-muted small">（自动发布时自动推送）</span></label>
+                </div>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" value="early" id="push_group_early">
+                    <label class="form-check-label" for="push_group_early">尝鲜用户</label>
+                </div>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" value="formal" id="push_group_formal">
+                    <label class="form-check-label" for="push_group_formal">正式用户</label>
+                </div>
+                <div class="form-text">勾选后保存即向该分组用户推送新版本通知；已推送的分组不可重复推送。</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="submitPush()">保存并推送</button>
             </div>
         </div>
     </div>
@@ -469,6 +520,70 @@ function viewAppDetail(id) {
     const modalBody = document.querySelector('#appDetailModal .modal-body');
     modalBody.innerHTML = html;
     new bootstrap.Modal(document.getElementById('appDetailModal')).show();
+}
+
+function openPushModal(id) {
+    const app = appVersionsData.find(a => a.id == id);
+    if (!app) {
+        alert('APP版本不存在');
+        return;
+    }
+    document.getElementById('push_app_id').value = id;
+    document.getElementById('push_app_info').innerHTML = '版本 <strong>v' + app.version + '</strong>（版本代码 ' + app.version_code + '）';
+    const states = {test: !!app.push_test, early: !!app.push_early, formal: !!app.push_formal};
+    ['test', 'early', 'formal'].forEach(function(g) {
+        const cb = document.getElementById('push_group_' + g);
+        cb.checked = states[g];
+        cb.disabled = states[g];
+    });
+    new bootstrap.Modal(document.getElementById('pushAppModal')).show();
+}
+
+function submitPush() {
+    const id = document.getElementById('push_app_id').value;
+    const groups = [];
+    ['test', 'early', 'formal'].forEach(function(g) {
+        const cb = document.getElementById('push_group_' + g);
+        if (cb.checked && !cb.disabled) {
+            groups.push(g);
+        }
+    });
+    if (groups.length === 0) {
+        alert('没有需要推送的分组');
+        return;
+    }
+
+    const body = 'id=' + encodeURIComponent(id) + '&' + groups.map(function(g) {
+        return 'groups[]=' + encodeURIComponent(g);
+    }).join('&');
+
+    fetch('/admin/files/pushApp', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: body
+    })
+    .then(function(response) { return response.json(); })
+    .then(function(data) {
+        if (data.code === 200) {
+            let msg = '推送完成';
+            if (data.data && data.data.groups) {
+                const names = {test: '测试', early: '尝鲜', formal: '正式'};
+                const parts = [];
+                Object.keys(data.data.groups).forEach(function(g) {
+                    const r = data.data.groups[g];
+                    parts.push((names[g] || g) + '：' + (r.pushed ? (r.count + ' 人') : '已推送'));
+                });
+                msg += '\n' + parts.join('，');
+            }
+            alert(msg);
+            location.reload();
+        } else {
+            alert(data.message || '推送失败');
+        }
+    })
+    .catch(function(err) {
+        alert('推送失败: ' + err.message);
+    });
 }
 </script>
 {/block}

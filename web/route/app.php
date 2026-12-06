@@ -222,6 +222,7 @@ Route::group('admin', function() {
     Route::post('files/uploadApp', 'admin.files/uploadApp');
     Route::post('files/delete', 'admin.files/delete');
     Route::post('files/deleteApp', 'admin.files/deleteApp');
+    Route::post('files/pushApp', 'admin.files/pushApp');
     Route::get('files/view/:id', 'admin.files/view');
     Route::get('files/getFileContent', 'admin.files/getFileContent');
     Route::get('files/downloadApp', 'admin.files/downloadApp');
