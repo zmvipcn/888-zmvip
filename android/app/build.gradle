@@ -10,8 +10,8 @@ android {
         applicationId "cn.zmvip.z888"
         minSdk 29
         targetSdk 34
-        versionCode 8
-        versionName "1.8.3"
+        versionCode 2000000
+        versionName "2.0.0"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -30,6 +30,7 @@ android {
     
     buildFeatures {
         viewBinding true
+        buildConfig true
     }
     
     lintOptions {
@@ -40,6 +41,7 @@ android {
 }
 
 dependencies {
+    implementation 'androidx.core:core:1.12.0'
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'com.google.android.material:material:1.11.0'
     implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
