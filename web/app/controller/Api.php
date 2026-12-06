@@ -2200,13 +2200,33 @@ class Api extends BaseController
         return $this->jsonSuccess(null, '二次密码修改成功！');
     }
     
-    public function getAppInfo()
+    protected function getPushGroup()
     {
-        $version = Db::name('app_versions')
+        $userId = $this->getUserId();
+        if ($userId > 0) {
+            $group = Db::name('users')->where('id', $userId)->value('push_group');
+            if (in_array($group, ['test', 'early', 'formal'], true)) {
+                return $group;
+            }
+        }
+        return 'formal';
+    }
+
+    protected function getVisibleAppVersion()
+    {
+        $group = $this->getPushGroup();
+        return Db::name('app_versions')
             ->where('status', 1)
             ->where('platform', 'in', ['android', 'both'])
+            ->where('push_' . $group, 1)
             ->order('version_code', 'desc')
+            ->order('id', 'desc')
             ->find();
+    }
+
+    public function getAppInfo()
+    {
+        $version = $this->getVisibleAppVersion();
         
         if (!$version) {
             return $this->jsonSuccess([
@@ -2237,10 +2257,19 @@ class Api extends BaseController
     
     public function downloadApp()
     {
-        $latestApp = Db::table('app_versions')
-            ->where('status', 1)
-            ->order('created_at', 'desc')
-            ->find();
+        $versionId = intval(request()->get('id', 0));
+        if ($versionId > 0) {
+            $latestApp = Db::table('app_versions')
+                ->where('id', $versionId)
+                ->where('status', 1)
+                ->find();
+        } else {
+            $latestApp = Db::table('app_versions')
+                ->where('status', 1)
+                ->order('version_code', 'desc')
+                ->order('id', 'desc')
+                ->find();
+        }
         
         if (!$latestApp) {
             echo '暂无可下载的APP版本';

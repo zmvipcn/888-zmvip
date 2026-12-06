@@ -38,7 +38,7 @@ class AppPushService
         }
 
         $now  = date('Y-m-d H:i:s');
-        $link = '/api/help/downloadApp';
+        $link = '/api/help/downloadApp?id=' . $versionId;
         $title = '发现新版本 v' . $version['version'];
         $content = !empty($version['update_log']) ? $version['update_log'] : '点击查看并下载最新版本';
 

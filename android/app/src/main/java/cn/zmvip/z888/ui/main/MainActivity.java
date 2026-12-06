@@ -592,6 +592,9 @@ public class MainActivity extends BaseActivity {
     
     private void startDownload() {
         String downloadUrl = ApiConfig.BASE_URL + ApiConfig.API_DOWNLOAD_APP;
+        if (latestVersion != null && latestVersion.getId() > 0) {
+            downloadUrl += "?id=" + latestVersion.getId();
+        }
         android.util.Log.d("MainActivity", "开始下载，URL: " + downloadUrl);
         
         File apkFile = new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "zmvip_app_update.apk");

@@ -348,10 +348,19 @@ class Feedback extends BaseController
     
     public function downloadApp()
     {
-        $latestApp = Db::table('app_versions')
-            ->where('status', 1)
-            ->order('created_at', 'desc')
-            ->find();
+        $versionId = intval(request()->get('id', 0));
+        if ($versionId > 0) {
+            $latestApp = Db::table('app_versions')
+                ->where('id', $versionId)
+                ->where('status', 1)
+                ->find();
+        } else {
+            $latestApp = Db::table('app_versions')
+                ->where('status', 1)
+                ->order('version_code', 'desc')
+                ->order('id', 'desc')
+                ->find();
+        }
         
         if (!$latestApp) {
             echo '暂无可下载的APP版本';
@@ -434,16 +443,27 @@ class Feedback extends BaseController
     
     public function getAppInfo()
     {
+        $group = 'formal';
+        $userId = Session::get('user_id', 0);
+        if ($userId > 0) {
+            $g = Db::name('users')->where('id', $userId)->value('push_group');
+            if (in_array($g, ['test', 'early', 'formal'], true)) {
+                $group = $g;
+            }
+        }
+
         $latestApp = Db::table('app_versions')
             ->where('status', 1)
-            ->order('created_at', 'desc')
+            ->where('push_' . $group, 1)
+            ->order('version_code', 'desc')
+            ->order('id', 'desc')
             ->find();
         
         if (!$latestApp) {
             return jsonResponse(['app' => null], 200, '暂无APP版本');
         }
         
-        $latestApp['download_url'] = '/help/downloadApp';
+        $latestApp['download_url'] = '/help/downloadApp?id=' . $latestApp['id'];
         
         return jsonResponse(['app' => $latestApp], 200, '获取成功');
     }

@@ -397,6 +397,9 @@ public class AboutActivity extends BaseActivity {
     
     private void startDownload() {
         String downloadUrl = ApiConfig.BASE_URL + ApiConfig.API_DOWNLOAD_APP;
+        if (latestVersion != null && latestVersion.getId() > 0) {
+            downloadUrl += "?id=" + latestVersion.getId();
+        }
         android.util.Log.d("AboutActivity", "开始下载，URL: " + downloadUrl);
         
         // 使用应用内部目录，不请求外部存储权限

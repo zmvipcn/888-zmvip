@@ -20,8 +20,5 @@ SET `push_test` = 1, `push_early` = 1, `push_formal` = 1,
     `push_test_at` = `created_at`, `push_early_at` = `created_at`, `push_formal_at` = `created_at`
 WHERE `status` = 1;
 
--- 当前最新发布版本（2.0.0，id=52）仅自动推送测试用户，尝鲜/正式分组待后台勾选推送
-UPDATE `app_versions`
-SET `push_early` = 0, `push_formal` = 0,
-    `push_early_at` = NULL, `push_formal_at` = NULL
-WHERE `id` = 52;
+-- 说明：2.0.0（id=52）在本功能上线前已全量发布，故随历史版本一并视为已推送所有分组；
+-- 后续新上传版本默认仅自动推送测试用户，尝鲜/正式分组在后台“推送管理”中勾选后推送。
