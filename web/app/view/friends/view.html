@@ -487,6 +487,9 @@ function loadMessages(fromId = 0) {
 
 function appendMessage(msg) {
     const container = document.getElementById('chatMessages');
+    if (container.querySelector('[data-message-id="' + msg.id + '"]')) {
+        return;
+    }
     const isSent = msg.from_user_id == currentUserId;
     
     const div = document.createElement('div');
@@ -522,7 +525,7 @@ function sendMessage(e) {
     .then(data => {
         if (data.code === 200) {
             appendMessage(data.data.message);
-            lastMessageId = data.data.message.id;
+            lastMessageId = Math.max(lastMessageId, data.data.message.id);
             scrollToBottom();
         } else {
             alert(data.message);

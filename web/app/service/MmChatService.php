@@ -292,10 +292,11 @@ class MmChatService
     {
         $query = Db::table('chat_messages')
             ->where(function ($q) use ($localUserId, $friendLocalId) {
-                $q->where('from_user_id', $localUserId)->where('to_user_id', $friendLocalId);
-            })
-            ->whereOr(function ($q) use ($localUserId, $friendLocalId) {
-                $q->where('from_user_id', $friendLocalId)->where('to_user_id', $localUserId);
+                $q->where(function ($q2) use ($localUserId, $friendLocalId) {
+                    $q2->where('from_user_id', $localUserId)->where('to_user_id', $friendLocalId);
+                })->whereOr(function ($q2) use ($localUserId, $friendLocalId) {
+                    $q2->where('from_user_id', $friendLocalId)->where('to_user_id', $localUserId);
+                });
             });
 
         if ($lastId > 0) {

@@ -33,7 +33,7 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.ViewHold
     private SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
     
     public void setData(List<ChatMessage> data, int currentUserId) {
-        this.data = data != null ? data : new ArrayList<>();
+        this.data = data != null ? new ArrayList<>(data) : new ArrayList<>();
         this.currentUserId = currentUserId;
         notifyDataSetChanged();
     }
