@@ -9,6 +9,8 @@ use think\facade\View;
 use think\facade\Db;
 use app\model\Users;
 use app\service\VerificationCodeService;
+use app\service\MmAuthService;
+use app\service\MmOpenApiService;
 
 class Settings extends BaseController
 {
@@ -33,18 +35,17 @@ class Settings extends BaseController
                 if (mb_strlen($signature, 'UTF-8') > 100) {
                     $error = '个性签名不能超过100个字！';
                 } else {
-                    $updateData = [
-                        'real_name' => $realName,
-                        'signature' => $signature,
-                        'updated_at' => date('Y-m-d H:i:s')
-                    ];
-                    
-                    $user->save($updateData);
-                    Session::set('real_name', $realName);
-                    
-                    logOperation('update_profile', 'settings', '更新个人信息');
-                    $success = '个人信息更新成功！';
-                    $user = Users::find($userId);
+                    $authService = new MmAuthService();
+                    $result = $authService->updateProfile($user, (string) Session::get('mm_token', ''), $realName, $signature);
+                    if (($result['ok'] ?? false) !== true) {
+                        $error = (string) ($result['message'] ?? '个人信息更新失败');
+                    } else {
+                        Session::set('real_name', (string) $user->real_name);
+                        
+                        logOperation('update_profile', 'settings', '更新个人信息');
+                        $success = '个人信息更新成功！';
+                        $user = Users::find($userId);
+                    }
                 }
                 
             } elseif ($action === 'update_username') {
@@ -88,13 +89,15 @@ class Settings extends BaseController
                         if ($existing) {
                             $error = '该手机号已被其他用户绑定！';
                         } else {
-                            $user->phone = $phone;
-                            $user->updated_at = date('Y-m-d H:i:s');
-                            $user->save();
-                            
-                            logOperation('bind_phone', 'settings', '绑定手机号：' . substr($phone, 0, 3) . '****' . substr($phone, -4));
-                            $success = '手机号绑定成功！';
-                            $user = Users::find($userId);
+                            $authService = new MmAuthService();
+                            $result = $authService->updateContacts($user, (string) Session::get('mm_token', ''), $phone, (string) $user->email);
+                            if (($result['ok'] ?? false) !== true) {
+                                $error = (string) ($result['message'] ?? '手机号同步失败');
+                            } else {
+                                logOperation('bind_phone', 'settings', '绑定手机号：' . substr($phone, 0, 3) . '****' . substr($phone, -4));
+                                $success = '手机号绑定成功！';
+                                $user = Users::find($userId);
+                            }
                         }
                     }
                 }
@@ -118,13 +121,15 @@ class Settings extends BaseController
                         if ($existing) {
                             $error = '该邮箱已被其他用户绑定！';
                         } else {
-                            $user->email = $email;
-                            $user->updated_at = date('Y-m-d H:i:s');
-                            $user->save();
-                            
-                            logOperation('bind_email', 'settings', '绑定邮箱：' . substr($email, 0, 3) . '***@' . explode('@', $email)[1]);
-                            $success = '邮箱绑定成功！';
-                            $user = Users::find($userId);
+                            $authService = new MmAuthService();
+                            $result = $authService->updateContacts($user, (string) Session::get('mm_token', ''), (string) $user->phone, $email);
+                            if (($result['ok'] ?? false) !== true) {
+                                $error = (string) ($result['message'] ?? '邮箱同步失败');
+                            } else {
+                                logOperation('bind_email', 'settings', '绑定邮箱：' . substr($email, 0, 3) . '***@' . explode('@', $email)[1]);
+                                $success = '邮箱绑定成功！';
+                                $user = Users::find($userId);
+                            }
                         }
                     }
                 }
@@ -150,20 +155,48 @@ class Settings extends BaseController
                         
                         if (file_put_contents($filepath, $imageData)) {
                             $avatarUrl = '/uploads/avatars/' . $filename;
+                            $token = (string) Session::get('mm_token', '');
+                            $synced = false;
                             
-                            if (!empty($user->avatar)) {
-                                $oldFile = public_path() . ltrim($user->avatar, '/');
-                                if (file_exists($oldFile)) {
-                                    unlink($oldFile);
+                            $mmUpload = (new MmOpenApiService())->uploadFile($token, $filepath, $filename);
+                            if (($mmUpload['ok'] ?? false) === true) {
+                                $mmAvatar = (string) ($mmUpload['data']['url'] ?? '');
+                                if ($mmAvatar !== '') {
+                                    $authService = new MmAuthService();
+                                    $result = $authService->updateProfile(
+                                        $user,
+                                        $token,
+                                        (string) $user->real_name,
+                                        (string) $user->signature,
+                                        $mmAvatar
+                                    );
+                                    if (($result['ok'] ?? false) === true) {
+                                        $synced = true;
+                                    } else {
+                                        $error = (string) ($result['message'] ?? '头像同步失败');
+                                    }
                                 }
                             }
                             
-                            $user->avatar = $avatarUrl;
-                            $user->updated_at = date('Y-m-d H:i:s');
-                            $user->save();
+                            if (!$synced) {
+                                if (!empty($user->avatar) && str_starts_with((string) $user->avatar, '/')) {
+                                    $oldFile = public_path() . ltrim((string) $user->avatar, '/');
+                                    if (file_exists($oldFile)) {
+                                        unlink($oldFile);
+                                    }
+                                }
+                                Db::table('users')->where('id', $userId)->update([
+                                    'avatar' => $avatarUrl,
+                                    'updated_at' => date('Y-m-d H:i:s')
+                                ]);
+                                if ($error === '') {
+                                    $error = '头像已保存，但用户中心同步失败，请重新登录后再试';
+                                }
+                            } else {
+                                $success = '头像更新成功！';
+                            }
                             
                             logOperation('upload_avatar', 'settings', '上传头像');
-                            $success = '头像更新成功！';
                             $user = Users::find($userId);
                         } else {
                             $error = '头像保存失败！';
@@ -178,19 +211,24 @@ class Settings extends BaseController
                 $newPassword = $this->request->post('new_password', '');
                 $confirmPassword = $this->request->post('confirm_password', '');
                 
-                if (!verifyPassword($currentPassword, $user->password)) {
-                    $error = '当前密码错误！';
-                } elseif (!validatePassword($newPassword)) {
-                    $error = '新密码必须是 8-16 位字母和数字的组合！';
+                if (strlen($newPassword) < 6 || strlen($newPassword) > 64) {
+                    $error = '新密码长度需为 6-64 位！';
                 } elseif ($newPassword !== $confirmPassword) {
                     $error = '两次输入的新密码不一致！';
                 } else {
-                    $user->password = hashPassword($newPassword);
-                    $user->updated_at = date('Y-m-d H:i:s');
-                    $user->save();
-                    
-                    logOperation('change_password', 'settings', '修改密码');
-                    $success = '密码修改成功！';
+                    $authService = new MmAuthService();
+                    $result = $authService->changePassword(
+                        $user,
+                        (string) Session::get('mm_token', ''),
+                        (string) $currentPassword,
+                        (string) $newPassword
+                    );
+                    if (($result['ok'] ?? false) !== true) {
+                        $error = (string) ($result['message'] ?? '密码修改失败');
+                    } else {
+                        logOperation('change_password', 'settings', '修改密码');
+                        $success = '密码修改成功！';
+                    }
                 }
                 
             } elseif ($action === 'set_second_password') {

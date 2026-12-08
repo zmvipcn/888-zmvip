@@ -96,22 +96,22 @@ class Api extends BaseController
             return $this->jsonError('请输入账号和密码');
         }
         
-        $user = Users::whereRaw('(id = ? OR username = ? OR phone = ? OR email = ?)', [$username, $username, $username, $username])
-            ->where('status', 1)->find();
-        
-        if (!$user) {
-            return $this->jsonError('账号或密码错误');
+        $authService = new \app\service\MmAuthService();
+        $result = $authService->login($username, $password);
+        if (($result['ok'] ?? false) !== true) {
+            return $this->jsonError((string) ($result['message'] ?? '账号或密码错误'));
         }
+        $user = $result['user'];
         
-        if (!verifyPassword($password, $user->password)) {
-            return $this->jsonError('账号或密码错误');
-        }
-        
+        Session::regenerate();
         Session::set('user_id', $user->id);
         Session::set('username', $user->username);
         Session::set('role', $user->role);
         Session::set('real_name', $user->real_name);
         Session::set('login_time', time());
+        Session::set('mm_uid', (int) $user->mm_uid);
+        Session::set('mm_token', $result['token']);
+        Session::set('mm_expires_at', $result['expires_at']);
         
         Session::delete('admin_access_verified');
         Session::delete('admin_access_time');
@@ -170,6 +170,14 @@ class Api extends BaseController
             return $this->jsonError('用户不存在');
         }
         
+        $token = (string) Session::get('mm_token', '');
+        if ($token !== '' && (int) ($user->mm_uid ?? 0) > 0) {
+            try {
+                (new \app\service\MmAuthService())->refreshProfile($user, $token);
+            } catch (Exception $e) {
+            }
+        }
+        
         return $this->jsonSuccess([
             'id' => $user->id,
             'username' => $user->username,
@@ -180,6 +188,7 @@ class Api extends BaseController
             'role' => $user->role ?? 'user',
             'createdAt' => $user->created_at,
             'signature' => $user->signature,
+            'bio' => $user->bio ?? '',
             'secondPassword' => !empty($user->second_password) ? '1' : ''
         ]);
     }
@@ -1408,109 +1417,11 @@ class Api extends BaseController
         
         $userId = $this->getUserId();
         
-        $friendRelations = Db::table('user_friends')
-            ->where(function($query) use ($userId) {
-                $query->where('user_id', $userId)->whereOr('friend_id', $userId);
-            })
-            ->where('status', 'accepted')
-            ->order('created_at', 'desc')
-            ->select();
-        
-        $friendIds = [];
-        foreach ($friendRelations as $rel) {
-            if ($rel['user_id'] == $userId) {
-                $friendIds[] = $rel['friend_id'];
-            } else {
-                $friendIds[] = $rel['user_id'];
-            }
-        }
-        
-        $data = [];
-        
-        if (!empty($friendIds)) {
-            $friends = Db::table('users')
-                ->whereIn('id', $friendIds)
-                ->select();
-            
-            foreach ($friends as $friend) {
-                $unreadCount = Db::name('chat_messages')
-                    ->where('from_user_id', $friend['id'])
-                    ->where('to_user_id', $userId)
-                    ->where('is_read', 0)
-                    ->count();
-                
-                $lastMessage = Db::name('chat_messages')
-                    ->where(function($query) use ($userId, $friend) {
-                        $query->where('from_user_id', $userId)->where('to_user_id', $friend['id']);
-                    })
-                    ->whereOr(function($query) use ($userId, $friend) {
-                        $query->where('from_user_id', $friend['id'])->where('to_user_id', $userId);
-                    })
-                    ->order('created_at', 'desc')
-                    ->find();
-                
-                $lastMessageTime = '';
-                $lastMessageContent = '';
-                if ($lastMessage) {
-                    $lastMessageTime = $lastMessage['created_at'];
-                    $messageType = $lastMessage['message_type'] ?? 'text';
-                    
-                    // 根据消息类型格式化内容
-                    if ($messageType === 'image') {
-                        $lastMessageContent = '[图片]';
-                    } elseif ($messageType === 'video') {
-                        $lastMessageContent = '[视频]';
-                    } elseif ($messageType !== 'text') {
-                        $lastMessageContent = '[文件]';
-                    } else {
-                        $lastMessageContent = $lastMessage['content'];
-                    }
-                }
-                
-                $remark = '';
-                foreach ($friendRelations as $rel) {
-                    if (($rel['user_id'] == $userId && $rel['friend_id'] == $friend['id']) || 
-                        ($rel['friend_id'] == $userId && $rel['user_id'] == $friend['id'])) {
-                        $remark = $rel['remark'] ?? '';
-                        break;
-                    }
-                }
-                
-                $data[] = [
-                    'id' => $friend['id'],
-                    'username' => $friend['username'],
-                    'realName' => $friend['real_name'] ?? '',
-                    'avatar' => $friend['avatar'] ?? '',
-                    'phone' => $friend['phone'] ?? '',
-                    'email' => $friend['email'] ?? '',
-                    'signature' => $friend['signature'] ?? '',
-                    'remark' => $remark,
-                    'status' => $lastMessageContent,
-                    'unreadCount' => $unreadCount,
-                    'lastMessageTime' => $lastMessageTime,
-                    'createdAt' => date('Y-m-d H:i:s')
-                ];
-            }
-        }
-        
-        $currentUser = Db::table('users')
-            ->where('id', $userId)
-            ->field('id, username, real_name, avatar, phone, email, created_at')
-            ->find();
-        
-        if ($currentUser) {
-            array_unshift($data, [
-                'id' => $currentUser['id'],
-                'username' => $currentUser['username'],
-                'realName' => $currentUser['real_name'] ?? '',
-                'avatar' => $currentUser['avatar'] ?? '',
-                'phone' => $currentUser['phone'] ?? '',
-                'email' => $currentUser['email'] ?? '',
-                'status' => '',
-                'unreadCount' => 0,
-                'createdAt' => $currentUser['created_at'] ?? date('Y-m-d H:i:s'),
-                'isSelf' => true
-            ]);
+        try {
+            $service = new \app\service\MmChatService();
+            $data = $service->friendList($userId);
+        } catch (Exception $e) {
+            $data = [];
         }
         
         return $this->jsonSuccess($data);
@@ -1522,91 +1433,49 @@ class Api extends BaseController
             return $this->jsonError('请先登录', 401);
         }
         
-        $friendId = $request->get('friend_id');
-        $lastId = $request->get('last_id', 0);
+        $friendId = intval($request->get('friend_id', 0));
+        $lastId = intval($request->get('last_id', 0));
         $userId = $this->getUserId();
         
-        $query = Db::name('chat_messages')
-            ->where(function($q) use ($userId, $friendId) {
-                $q->where('from_user_id', $userId)->where('to_user_id', $friendId);
-            })
-            ->whereOr(function($q) use ($userId, $friendId) {
-                $q->where('from_user_id', $friendId)->where('to_user_id', $userId);
-            });
-        
-        if ($lastId > 0) {
-            $query->where('id', '>', $lastId);
-            $messages = $query->order('created_at', 'asc')->limit(50)->select();
-            // 新消息不需要反转，已经是升序
-            $data = [];
-            foreach ($messages as $msg) {
-                $fromUser = Users::find($msg['from_user_id']);
-                
-                $content = $msg['content'];
-                if ($msg['message_type'] === 'image' && !empty($msg['file_id'])) {
-                    $content = '/file/show/' . $msg['file_id'];
-                }
-                
-                $data[] = [
-                    'id' => $msg['id'],
-                    'fromUserId' => $msg['from_user_id'],
-                    'toUserId' => $msg['to_user_id'],
-                    'messageType' => $msg['message_type'],
-                    'content' => $content,
-                    'fileId' => $msg['file_id'] ?? 0,
-                    'isRead' => $msg['is_read'],
-                    'createdAt' => $msg['created_at'],
-                    'fromUser' => $fromUser ? [
-                        'id' => $fromUser->id,
-                        'username' => $fromUser->username,
-                        'realName' => $fromUser->real_name,
-                        'avatar' => $fromUser->avatar
-                    ] : null
-                ];
-            }
-            // 将好友发送的消息标记为已读
-            Db::name('chat_messages')
-                ->where('from_user_id', $friendId)
-                ->where('to_user_id', $userId)
-                ->where('is_read', 0)
-                ->update(['is_read' => 1]);
-            return $this->jsonSuccess($data);
-        } else {
-            $messages = $query->order('created_at', 'desc')->limit(50)->select();
-            // 将好友发送的消息标记为已读
-            Db::name('chat_messages')
-                ->where('from_user_id', $friendId)
-                ->where('to_user_id', $userId)
-                ->where('is_read', 0)
-                ->update(['is_read' => 1]);
-            $data = [];
-            foreach ($messages as $msg) {
-                $fromUser = Users::find($msg['from_user_id']);
-                
-                $content = $msg['content'];
-                if ($msg['message_type'] === 'image' && !empty($msg['file_id'])) {
-                    $content = '/file/show/' . $msg['file_id'];
-                }
-                
-                $data[] = [
-                    'id' => $msg['id'],
-                    'fromUserId' => $msg['from_user_id'],
-                    'toUserId' => $msg['to_user_id'],
-                    'messageType' => $msg['message_type'],
-                    'content' => $content,
-                    'fileId' => $msg['file_id'] ?? 0,
-                    'isRead' => $msg['is_read'],
-                    'createdAt' => $msg['created_at'],
-                    'fromUser' => $fromUser ? [
-                        'id' => $fromUser->id,
-                        'username' => $fromUser->username,
-                        'realName' => $fromUser->real_name,
-                        'avatar' => $fromUser->avatar
-                    ] : null
-                ];
-            }
-            return $this->jsonSuccess(array_reverse($data));
+        if ($friendId <= 0) {
+            return $this->jsonError('无效的好友ID');
         }
+        
+        try {
+            $service = new \app\service\MmChatService();
+            $messages = $service->getMessages($userId, $friendId, $lastId);
+        } catch (Exception $e) {
+            return $this->jsonError('读取消息失败，请稍后重试');
+        }
+        
+        $data = [];
+        foreach ($messages as $msg) {
+            $fromUser = Users::find($msg['from_user_id']);
+            
+            $content = $msg['content'];
+            if (($msg['message_type'] ?? '') === 'image' && !empty($msg['file_id'])) {
+                $content = '/file/show/' . $msg['file_id'];
+            }
+            
+            $data[] = [
+                'id' => $msg['id'],
+                'fromUserId' => $msg['from_user_id'],
+                'toUserId' => $msg['to_user_id'],
+                'messageType' => $msg['message_type'],
+                'content' => $content,
+                'fileId' => $msg['file_id'] ?? 0,
+                'isRead' => $msg['is_read'],
+                'createdAt' => $msg['created_at'],
+                'fromUser' => $fromUser ? [
+                    'id' => $fromUser->id,
+                    'username' => $fromUser->username,
+                    'realName' => $fromUser->real_name,
+                    'avatar' => $fromUser->avatar
+                ] : null
+            ];
+        }
+        
+        return $this->jsonSuccess($data);
     }
     
     public function sendMessage(Request $request)
@@ -1615,34 +1484,38 @@ class Api extends BaseController
             return $this->jsonError('请先登录', 401);
         }
         
-        $friendId = $request->post('friend_id');
+        $friendId = intval($request->post('friend_id', 0));
         $content = $request->post('content');
         $messageType = $request->post('message_type', 'text');
         $userId = $this->getUserId();
+        
+        if ($friendId <= 0) {
+            return $this->jsonError('无效的好友ID');
+        }
         
         if (empty($content)) {
             return $this->jsonError('消息内容不能为空');
         }
         
-        $id = Db::name('chat_messages')->insertGetId([
-            'from_user_id' => $userId,
-            'to_user_id' => $friendId,
-            'message_type' => $messageType,
-            'content' => $content,
-            'is_read' => 0,
-            'created_at' => date('Y-m-d H:i:s')
-        ]);
-        
-        $message = Db::name('chat_messages')->find($id);
-        $fromUser = Users::find($userId);
-        
-        // 处理图片消息的content格式
-        $content = $message['content'];
-        if ($message['message_type'] === 'image' && !empty($message['file_id'])) {
-            $content = '/file/show/' . $message['file_id'];
+        try {
+            $service = new \app\service\MmChatService();
+            $result = $service->send($userId, $friendId, (string) $messageType, (string) $content);
+        } catch (Exception $e) {
+            return $this->jsonError('发送失败，请稍后重试');
         }
         
-        // 构建消息数据用于WebSocket推送
+        if (($result['ok'] ?? false) !== true || !is_array($result['message_row'] ?? null)) {
+            return $this->jsonError((string) ($result['message'] ?? '发送失败'));
+        }
+        
+        $message = $result['message_row'];
+        $fromUser = Users::find($userId);
+        
+        $messageContent = $message['content'];
+        if (($message['message_type'] ?? '') === 'image' && !empty($message['file_id'])) {
+            $messageContent = '/file/show/' . $message['file_id'];
+        }
+        
         $messageData = [
             'friend_id' => $userId,
             'message' => [
@@ -1650,20 +1523,19 @@ class Api extends BaseController
                 'fromUserId' => $message['from_user_id'],
                 'toUserId' => $message['to_user_id'],
                 'messageType' => $message['message_type'],
-                'content' => $content,
+                'content' => $messageContent,
                 'fileId' => $message['file_id'] ?? 0,
                 'isRead' => $message['is_read'],
                 'createdAt' => $message['created_at'],
-                'fromUser' => [
+                'fromUser' => $fromUser ? [
                     'id' => $fromUser->id,
                     'username' => $fromUser->username,
                     'realName' => $fromUser->real_name,
                     'avatar' => $fromUser->avatar
-                ]
+                ] : null
             ]
         ];
         
-        // 使用WebSocket推送消息
         if (class_exists('\\app\\WebSocketHelper')) {
             \app\WebSocketHelper::pushNewMessage($friendId, $messageData);
         }
@@ -1673,16 +1545,16 @@ class Api extends BaseController
             'fromUserId' => $message['from_user_id'],
             'toUserId' => $message['to_user_id'],
             'messageType' => $message['message_type'],
-            'content' => $content,
+            'content' => $messageContent,
             'fileId' => $message['file_id'] ?? 0,
             'isRead' => $message['is_read'],
             'createdAt' => $message['created_at'],
-            'fromUser' => [
+            'fromUser' => $fromUser ? [
                 'id' => $fromUser->id,
                 'username' => $fromUser->username,
                 'realName' => $fromUser->real_name,
                 'avatar' => $fromUser->avatar
-            ]
+            ] : null
         ]);
     }
     
@@ -1710,21 +1582,13 @@ class Api extends BaseController
             return $this->jsonError('请选择图片', 400);
         }
         
-        $uploadDir = root_path('public') . 'uploads/chat/' . date('Ymd') . '/';
-        if (!is_dir($uploadDir)) {
-            mkdir($uploadDir, 0755, true);
-        }
-        
         $messages = [];
-        $count = 0;
         $maxImages = 9;
-        
-        $ossService = new \app\service\OssService();
-        $ossEnabled = $ossService->isEnabled();
         $userId = $this->getUserId();
+        $service = new \app\service\MmChatService();
         
         foreach ($files as $file) {
-            if ($count >= $maxImages) break;
+            if (count($messages) >= $maxImages) break;
             
             try {
                 $ext = strtolower($file->getOriginalExtension());
@@ -1732,106 +1596,43 @@ class Api extends BaseController
                     continue;
                 }
                 
-                $filename = md5(uniqid(mt_rand(), true)) . '.' . $ext;
-                $filepath = $uploadDir . $filename;
+                $path = method_exists($file, 'getPathname') ? $file->getPathname() : $file->getRealPath();
                 $originalName = $file->getOriginalName();
-                $fileSize = $file->getSize();
-                $mimeType = $file->getMime();
                 
-                $file->move($uploadDir, $filename);
+                $result = $service->uploadImage($userId, $friendId, $path, $originalName);
+                if (($result['ok'] ?? false) !== true || !is_array($result['message_row'] ?? null)) {
+                    continue;
+                }
                 
-                if (file_exists($filepath)) {
-                    $localUrl = '/uploads/chat/' . date('Ymd') . '/' . $filename;
-                    $ossUrl = '';
-                    
-                    if ($ossEnabled) {
-                        $ossPath = 'chat/' . date('Ymd') . '/' . $filename;
-                        $ossResult = $ossService->uploadFile($filepath, $ossPath);
-                        if ($ossResult['success']) {
-                            $ossUrl = $ossResult['url'];
-                            // OSS上传成功，删除本地文件
-                            @unlink($filepath);
-                            $localUrl = $ossUrl;
-                        }
-                    }
-                    
-                    $fileId = Db::table('file_management')->insertGetId([
-                        'filename' => $filename,
-                        'original_name' => $originalName,
-                        'file_path' => $localUrl,
-                        'oss_path' => $ossUrl ?: null,
-                        'file_size' => $fileSize,
-                        'file_type' => 'image',
-                        'mime_type' => $mimeType,
-                        'module' => 'chat',
-                        'user_id' => $userId,
-                        'is_encrypted' => $ossEnabled ? 1 : 0,
-                        'created_at' => date('Y-m-d H:i:s'),
-                        'updated_at' => date('Y-m-d H:i:s')
-                    ]);
-                    
-                    $messageId = Db::table('chat_messages')->insertGetId([
-                        'from_user_id' => $userId,
-                        'to_user_id' => $friendId,
-                        'message_type' => 'image',
-                        'content' => $localUrl,
-                        'file_id' => $fileId,
-                        'created_at' => date('Y-m-d H:i:s'),
-                        'updated_at' => date('Y-m-d H:i:s')
-                    ]);
-                    
-                    $message = Db::table('chat_messages')->where('id', $messageId)->find();
-                    $fromUser = Users::find($userId);
-                    
-                    // 处理图片消息的content格式
-                    $content = $message['content'];
-                    if ($message['message_type'] === 'image' && !empty($message['file_id'])) {
-                        $content = '/file/show/' . $message['file_id'];
-                    }
-                    
-                    $messages[] = [
-                        'id' => $message['id'],
-                        'fromUserId' => $message['from_user_id'],
-                        'toUserId' => $message['to_user_id'],
-                        'messageType' => $message['message_type'],
-                        'content' => $content,
-                        'fileId' => $message['file_id'] ?? 0,
-                        'isRead' => $message['is_read'] ?? 0,
-                        'createdAt' => $message['created_at'],
-                        'fromUser' => $fromUser ? [
-                            'id' => $fromUser->id,
-                            'username' => $fromUser->username,
-                            'realName' => $fromUser->real_name,
-                            'avatar' => $fromUser->avatar
-                        ] : null
-                    ];
-                    
-                    // 使用WebSocket推送消息
-                    $messageData = [
+                $message = $result['message_row'];
+                $fromUser = Users::find($userId);
+                $content = $message['content'];
+                if (($message['message_type'] ?? '') === 'image' && !empty($message['file_id'])) {
+                    $content = '/file/show/' . $message['file_id'];
+                }
+                
+                $messages[] = [
+                    'id' => $message['id'],
+                    'fromUserId' => $message['from_user_id'],
+                    'toUserId' => $message['to_user_id'],
+                    'messageType' => $message['message_type'],
+                    'content' => $content,
+                    'fileId' => $message['file_id'] ?? 0,
+                    'isRead' => $message['is_read'] ?? 1,
+                    'createdAt' => $message['created_at'],
+                    'fromUser' => $fromUser ? [
+                        'id' => $fromUser->id,
+                        'username' => $fromUser->username,
+                        'realName' => $fromUser->real_name,
+                        'avatar' => $fromUser->avatar
+                    ] : null
+                ];
+                
+                if (class_exists('\\app\\WebSocketHelper')) {
+                    \app\WebSocketHelper::pushNewMessage($friendId, [
                         'friend_id' => $userId,
-                        'message' => [
-                            'id' => $message['id'],
-                            'fromUserId' => $message['from_user_id'],
-                            'toUserId' => $message['to_user_id'],
-                            'messageType' => $message['message_type'],
-                            'content' => $content,
-                            'fileId' => $message['file_id'] ?? 0,
-                            'isRead' => $message['is_read'] ?? 0,
-                            'createdAt' => $message['created_at'],
-                            'fromUser' => [
-                                'id' => $fromUser->id,
-                                'username' => $fromUser->username,
-                                'realName' => $fromUser->real_name,
-                                'avatar' => $fromUser->avatar
-                            ]
-                        ]
-                    ];
-                    
-                    if (class_exists('\\app\\WebSocketHelper')) {
-                        \app\WebSocketHelper::pushNewMessage($friendId, $messageData);
-                    }
-                    
-                    $count++;
+                        'message' => end($messages),
+                    ]);
                 }
             } catch (\Exception $e) {
                 continue;
@@ -1853,10 +1654,14 @@ class Api extends BaseController
         
         $userId = $this->getUserId();
         
-        $count = Db::name('chat_messages')
-            ->where('to_user_id', $userId)
-            ->where('is_read', 0)
-            ->count();
+        try {
+            $count = (new \app\service\MmChatService())->unread($userId);
+        } catch (Exception $e) {
+            $count = Db::name('chat_messages')
+                ->where('to_user_id', $userId)
+                ->where('is_read', 0)
+                ->count();
+        }
         
         return $this->jsonSuccess($count);
     }
@@ -2016,6 +1821,25 @@ class Api extends BaseController
             'status' => 'pending',
             'created_at' => date('Y-m-d H:i:s')
         ]);
+        
+        try {
+            $user = Users::find($userId);
+            $contact = trim((string) ($user->phone ?? ''));
+            if ($contact === '') {
+                $contact = trim((string) ($user->email ?? ''));
+            }
+            $mmType = match ((string) $type) {
+                'bug' => 'bug',
+                'suggestion' => 'feature',
+                default => 'other',
+            };
+            (new \app\service\MmOpenApiService())->feedback(
+                '【' . $title . "】\n" . $content,
+                $contact,
+                $mmType
+            );
+        } catch (Exception $e) {
+        }
         
         return $this->jsonSuccess(null, '提交成功');
     }
@@ -4866,13 +4690,11 @@ class Api extends BaseController
                 return $this->jsonError('个性签名不能超过100个字！');
             }
             
-            $updateData = [
-                'real_name' => $realName,
-                'signature' => $signature,
-                'updated_at' => date('Y-m-d H:i:s')
-            ];
-            
-            $user->save($updateData);
+            $authService = new \app\service\MmAuthService();
+            $result = $authService->updateProfile($user, (string) Session::get('mm_token', ''), $realName, $signature);
+            if (($result['ok'] ?? false) !== true) {
+                return $this->jsonError((string) ($result['message'] ?? '个人信息更新失败'));
+            }
             
             logOperation('update_profile', 'settings', '更新个人信息');
             return $this->jsonSuccess(null, '个人信息更新成功！');
@@ -4881,17 +4703,17 @@ class Api extends BaseController
             $newPassword = $request->post('new_password', '');
             $confirmPassword = $request->post('confirm_password', '');
             
-            if (!verifyPassword($currentPassword, $user->password)) {
-                return $this->jsonError('当前密码错误！');
-            } elseif (!validatePassword($newPassword)) {
-                return $this->jsonError('新密码必须是 8-16 位字母和数字的组合！');
+            if (strlen($newPassword) < 6 || strlen($newPassword) > 64) {
+                return $this->jsonError('新密码长度需为 6-64 位！');
             } elseif ($newPassword !== $confirmPassword) {
                 return $this->jsonError('两次输入的新密码不一致！');
             }
             
-            $user->password = hashPassword($newPassword);
-            $user->updated_at = date('Y-m-d H:i:s');
-            $user->save();
+            $authService = new \app\service\MmAuthService();
+            $result = $authService->changePassword($user, (string) Session::get('mm_token', ''), (string) $currentPassword, (string) $newPassword);
+            if (($result['ok'] ?? false) !== true) {
+                return $this->jsonError((string) ($result['message'] ?? '密码修改失败'));
+            }
             
             logOperation('change_password', 'settings', '修改密码');
             return $this->jsonSuccess(null, '密码修改成功！');
@@ -5029,19 +4851,11 @@ class Api extends BaseController
         
         $userId = $this->getUserId();
         
-        $users = Db::table('users')
-            ->where('id', '<>', $userId)
-            ->where('status', 1)
-            ->where(function($query) use ($keyword) {
-                $query->where('id', 'like', "%{$keyword}%")
-                      ->whereOr('username', 'like', "%{$keyword}%")
-                      ->whereOr('phone', 'like', "%{$keyword}%")
-                      ->whereOr('email', 'like', "%{$keyword}%")
-                      ->whereOr('real_name', 'like', "%{$keyword}%");
-            })
-            ->limit(20)
-            ->select()
-            ->toArray();
+        try {
+            $users = (new \app\service\MmChatService())->searchUsers($userId, $keyword);
+        } catch (Exception $e) {
+            $users = [];
+        }
         
         $data = [];
         foreach ($users as $user) {

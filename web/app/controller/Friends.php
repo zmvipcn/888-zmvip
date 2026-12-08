@@ -195,15 +195,28 @@ class Friends extends BaseController
             ->select()
             ->toArray();
         
+        $mmUnread = [];
+        try {
+            foreach ((new \app\service\MmChatService())->friendList($userId) as $mmFriend) {
+                if (!empty($mmFriend['id'])) {
+                    $mmUnread[(int) $mmFriend['id']] = (int) ($mmFriend['unreadCount'] ?? 0);
+                }
+            }
+        } catch (\Throwable $e) {
+        }
+        
         // 获取每个好友的未读消息数量
         foreach ($friends as &$friend) {
             if (empty($friend['is_self'])) {
-                $unreadCount = Db::table('chat_messages')
-                    ->where('from_user_id', $friend['id'])
-                    ->where('to_user_id', $userId)
-                    ->where('is_read', 0)
-                    ->count();
-                $friend['unread_count'] = $unreadCount;
+                if (array_key_exists((int) $friend['id'], $mmUnread)) {
+                    $friend['unread_count'] = $mmUnread[(int) $friend['id']];
+                } else {
+                    $friend['unread_count'] = Db::table('chat_messages')
+                        ->where('from_user_id', $friend['id'])
+                        ->where('to_user_id', $userId)
+                        ->where('is_read', 0)
+                        ->count();
+                }
             } else {
                 $friend['unread_count'] = 0;
             }
@@ -241,10 +254,14 @@ class Friends extends BaseController
         ];
         
         // 获取当前用户的所有未读好友消息总数
-        $totalUnreadCount = Db::table('chat_messages')
-            ->where('to_user_id', $userId)
-            ->where('is_read', 0)
-            ->count();
+        try {
+            $totalUnreadCount = (new \app\service\MmChatService())->unread($userId);
+        } catch (\Throwable $e) {
+            $totalUnreadCount = Db::table('chat_messages')
+                ->where('to_user_id', $userId)
+                ->where('is_read', 0)
+                ->count();
+        }
         
         View::assign([
             'pageTitle' => $pageTitle,
@@ -268,25 +285,10 @@ class Friends extends BaseController
     {
         $userId = Session::get('user_id');
         
-        $friends = Db::table('user_friends')
-            ->alias('uf')
-            ->join('users u', '(uf.friend_id = u.id AND uf.user_id = ' . $userId . ') OR (uf.user_id = u.id AND uf.friend_id = ' . $userId . ')')
-            ->whereRaw('(uf.user_id = ? OR uf.friend_id = ?)', [$userId, $userId])
-            ->where('uf.status', 'accepted')
-            ->group('u.id')
-            ->field('u.id, u.username, u.real_name, u.avatar, u.phone, u.email')
-            ->order('u.real_name', 'asc')
-            ->select()
-            ->toArray();
-        
-        $currentUserInList = Db::table('users')
-            ->where('id', $userId)
-            ->field('id, username, real_name, avatar, phone, email, created_at')
-            ->find();
-        
-        if ($currentUserInList) {
-            $currentUserInList['is_self'] = true;
-            array_unshift($friends, $currentUserInList);
+        try {
+            $friends = (new \app\service\MmChatService())->friendList($userId);
+        } catch (\Throwable $e) {
+            $friends = [];
         }
         
         return jsonResponse([
@@ -302,10 +304,11 @@ class Friends extends BaseController
             return jsonResponse(['count' => 0], 200, '获取成功');
         }
         
-        $count = Db::table('chat_messages')
-            ->where('to_user_id', $userId)
-            ->where('is_read', 0)
-            ->count();
+        try {
+            $count = (new \app\service\MmChatService())->unread($userId);
+        } catch (\Throwable $e) {
+            $count = 0;
+        }
         
         return jsonResponse(['count' => $count], 200, '获取成功');
     }
@@ -360,32 +363,11 @@ class Friends extends BaseController
             return jsonResponse([], 400, '无效的好友ID');
         }
         
-        $query = Db::table('chat_messages')
-            ->whereRaw('(from_user_id = ? AND to_user_id = ?) OR (from_user_id = ? AND to_user_id = ?)', 
-                [$userId, $friendId, $friendId, $userId]);
-        
-        if ($lastId > 0) {
-            $query = $query->where('id', '>', $lastId);
+        try {
+            $messages = (new \app\service\MmChatService())->getMessages($userId, $friendId, $lastId);
+        } catch (\Throwable $e) {
+            $messages = [];
         }
-        
-        $messages = $query->order('created_at', 'asc')
-            ->limit(100)
-            ->select()
-            ->toArray();
-        
-        // 优先使用解密后的文件URL
-        foreach ($messages as &$message) {
-            if ($message['message_type'] === 'image' && $message['file_id']) {
-                $message['content'] = '/file/show/' . $message['file_id'];
-            }
-        }
-        unset($message);
-        
-        Db::table('chat_messages')
-            ->where('from_user_id', $friendId)
-            ->where('to_user_id', $userId)
-            ->where('is_read', 0)
-            ->update(['is_read' => 1, 'updated_at' => date('Y-m-d H:i:s')]);
         
         return jsonResponse(['messages' => $messages], 200, '获取成功');
     }
@@ -415,52 +397,41 @@ class Friends extends BaseController
             return jsonResponse([], 400, '对方不是您的好友');
         }
         
-        $messageId = Db::table('chat_messages')->insertGetId([
-            'from_user_id' => $userId,
-            'to_user_id' => $friendId,
-            'message_type' => $messageType,
-            'content' => $content,
-            'created_at' => date('Y-m-d H:i:s'),
-            'updated_at' => date('Y-m-d H:i:s')
-        ]);
-        
-        $message = Db::table('chat_messages')->where('id', $messageId)->find();
-        $fromUser = Db::table('users')->where('id', $userId)->find();
-        
-        // 处理图片消息的content格式
-        $messageContent = $message['content'];
-        if ($message['message_type'] === 'image' && !empty($message['file_id'])) {
-            $messageContent = '/file/show/' . $message['file_id'];
+        try {
+            $result = (new \app\service\MmChatService())->send($userId, $friendId, $messageType, $content);
+        } catch (\Throwable $e) {
+            $result = ['ok' => false, 'message' => '发送失败，请稍后重试', 'message_row' => null];
         }
         
-        // 构建消息数据用于WebSocket推送
-        $messageData = [
-            'friend_id' => $userId,
-            'message' => [
-                'id' => $message['id'],
-                'fromUserId' => $message['from_user_id'],
-                'toUserId' => $message['to_user_id'],
-                'messageType' => $message['message_type'],
-                'content' => $messageContent,
-                'fileId' => $message['file_id'] ?? 0,
-                'isRead' => $message['is_read'] ?? 0,
-                'createdAt' => $message['created_at'],
-                'fromUser' => [
-                    'id' => $fromUser['id'],
-                    'username' => $fromUser['username'],
-                    'realName' => $fromUser['real_name'],
-                    'avatar' => $fromUser['avatar']
-                ]
-            ]
-        ];
+        if (($result['ok'] ?? false) !== true || !is_array($result['message_row'] ?? null)) {
+            return jsonResponse([], 400, (string) ($result['message'] ?? '发送失败'));
+        }
+        
+        $message = $result['message_row'];
+        $fromUser = Db::table('users')->where('id', $userId)->find();
         
         // 使用WebSocket推送消息
         if (class_exists('\\app\\WebSocketHelper')) {
-            \app\WebSocketHelper::pushNewMessage($friendId, $messageData);
+            \app\WebSocketHelper::pushNewMessage($friendId, [
+                'friend_id' => $userId,
+                'message' => [
+                    'id' => $message['id'],
+                    'fromUserId' => $message['from_user_id'],
+                    'toUserId' => $message['to_user_id'],
+                    'messageType' => $message['message_type'],
+                    'content' => $message['content'],
+                    'fileId' => $message['file_id'] ?? 0,
+                    'isRead' => $message['is_read'] ?? 0,
+                    'createdAt' => $message['created_at'],
+                    'fromUser' => $fromUser ? [
+                        'id' => $fromUser['id'],
+                        'username' => $fromUser['username'],
+                        'realName' => $fromUser['real_name'],
+                        'avatar' => $fromUser['avatar']
+                    ] : null
+                ]
+            ]);
         }
-        
-        // 更新返回的消息content格式
-        $message['content'] = $messageContent;
         
         return jsonResponse(['message' => $message], 200, '发送成功');
     }
@@ -497,6 +468,7 @@ class Friends extends BaseController
         
         $ossService = new \app\service\OssService();
         $ossEnabled = $ossService->isEnabled();
+        $mmChat = new \app\service\MmChatService();
         
         foreach ($files as $file) {
             if ($count >= $maxImages) break;
@@ -516,6 +488,30 @@ class Friends extends BaseController
                 $file->move($uploadDir, $filename);
                 
                 if (file_exists($filepath)) {
+                    $mmResult = $mmChat->uploadImage($userId, $friendId, $filepath, $originalName);
+                    if (($mmResult['ok'] ?? false) === true && is_array($mmResult['message_row'] ?? null)) {
+                        @unlink($filepath);
+                        $mmMessage = $mmResult['message_row'];
+                        if (class_exists('\\app\\WebSocketHelper')) {
+                            \app\WebSocketHelper::pushNewMessage($friendId, [
+                                'friend_id' => $userId,
+                                'message' => [
+                                    'id' => $mmMessage['id'],
+                                    'fromUserId' => $mmMessage['from_user_id'],
+                                    'toUserId' => $mmMessage['to_user_id'],
+                                    'messageType' => $mmMessage['message_type'],
+                                    'content' => $mmMessage['content'],
+                                    'fileId' => $mmMessage['file_id'] ?? 0,
+                                    'isRead' => $mmMessage['is_read'] ?? 0,
+                                    'createdAt' => $mmMessage['created_at'],
+                                ]
+                            ]);
+                        }
+                        $messages[] = $mmMessage;
+                        $count++;
+                        continue;
+                    }
+                    
                     $localUrl = '/uploads/chat/' . date('Ymd') . '/' . $filename;
                     $ossUrl = '';
                     

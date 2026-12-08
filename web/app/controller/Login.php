@@ -8,6 +8,7 @@ use think\facade\View;
 use think\facade\Db;
 use think\facade\Cookie;
 use app\model\Users;
+use app\service\MmAuthService;
 use app\service\VerificationCodeService;
 
 class Login extends BaseController
@@ -118,28 +119,23 @@ class Login extends BaseController
             return jsonResponse([], 400, '请输入密码');
         }
         
-        if (!validatePassword($password)) {
-            return jsonResponse([], 400, '密码必须是 8-16 位字母和数字的组合');
+        $authService = new MmAuthService();
+        $result = $authService->login($account, $password);
+        if (($result['ok'] ?? false) !== true) {
+            logOperation('login_failed', 'auth', "用户中心登录失败：{$account}");
+            return jsonResponse([], 400, (string) ($result['message'] ?? '账号或密码错误'));
         }
+        $user = $result['user'];
         
-        $user = Users::whereRaw('(id = ? OR username = ? OR phone = ? OR email = ?)', [$account, $account, $account, $account])
-            ->where('status', 1)->find();
-        
-        if (!$user) {
-            logOperation('login_failed', 'auth', "账号不存在：{$account}");
-            return jsonResponse([], 400, '账号或密码错误');
-        }
-        
-        if (!verifyPassword($password, $user->password)) {
-            logOperation('login_failed', 'auth', "密码错误：{$account}");
-            return jsonResponse([], 400, '账号或密码错误');
-        }
-        
+        Session::regenerate();
         Session::set('user_id', $user->id);
         Session::set('username', $user->username);
         Session::set('role', $user->role);
         Session::set('real_name', $user->real_name);
         Session::set('login_time', time());
+        Session::set('mm_uid', (int) $user->mm_uid);
+        Session::set('mm_token', $result['token']);
+        Session::set('mm_expires_at', $result['expires_at']);
         
         // 清除管理后台验证状态
         Session::delete('admin_access_verified');

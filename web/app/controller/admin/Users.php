@@ -10,6 +10,7 @@ use think\facade\Db;
 use app\model\Users as UserModel;
 use app\service\UserIdService;
 use app\service\VerificationCodeService;
+use app\service\MmOpenApiService;
 
 class Users extends BaseController
 {
@@ -24,7 +25,33 @@ class Users extends BaseController
         $error = '';
         
         if ($this->request->isPost() && $action) {
-            if ($action === 'add_user') {
+            if ($action === 'save_mm_config') {
+                $mmUrl = trim((string) $this->request->post('mm_api_url', ''));
+                $mmKey = trim((string) $this->request->post('mm_api_key', ''));
+                $mmOrigin = trim((string) $this->request->post('mm_api_origin', ''));
+                if ($mmUrl === '' || $mmKey === '') {
+                    $error = '请填写 mm 用户中心接口地址和 API 密钥！';
+                } else {
+                    MmOpenApiService::saveConfig($mmUrl, $mmKey, $mmOrigin);
+                    logOperation('save_mm_config', 'admin', '保存 mm 用户中心接口配置');
+                    $success = 'mm 用户中心接口配置已保存！';
+                }
+            } elseif ($action === 'test_mm_config') {
+                $mmUrl = trim((string) $this->request->post('mm_api_url', ''));
+                $mmKey = trim((string) $this->request->post('mm_api_key', ''));
+                $mmOrigin = trim((string) $this->request->post('mm_api_origin', ''));
+                $api = new MmOpenApiService(
+                    $mmUrl !== '' ? $mmUrl : null,
+                    $mmKey !== '' ? $mmKey : null,
+                    $mmOrigin !== '' ? $mmOrigin : null
+                );
+                $result = $api->test();
+                if (($result['ok'] ?? false) === true) {
+                    $success = (string) ($result['message'] ?? '连接成功');
+                } else {
+                    $error = (string) ($result['message'] ?? '连接失败');
+                }
+            } elseif ($action === 'add_user') {
                 $realName = sanitizeInput($this->request->post('real_name', ''));
                 $phone = sanitizeInput($this->request->post('phone', ''));
                 $email = sanitizeInput($this->request->post('email', ''));
@@ -313,6 +340,7 @@ class Users extends BaseController
             'extraParams' => $extraParams,
             'success' => $success,
             'error' => $error,
+            'mm_config' => MmOpenApiService::config(),
             'site_name' => SITE_NAME,
             'csrf_token' => Session::get('csrf_token')
         ]);

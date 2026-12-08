@@ -103,6 +103,24 @@ class Feedback extends BaseController
                 ]);
             }
             
+            try {
+                $contact = trim((string) ($user['phone'] ?? ''));
+                if ($contact === '') {
+                    $contact = trim((string) ($user['email'] ?? ''));
+                }
+                $mmType = match ($type) {
+                    'bug' => 'bug',
+                    'suggestion' => 'feature',
+                    default => 'other',
+                };
+                (new \app\service\MmOpenApiService())->feedback(
+                    '【' . $title . "】\n" . $content,
+                    $contact,
+                    $mmType
+                );
+            } catch (\Throwable $e) {
+            }
+            
             return json(['code' => 200, 'msg' => '反馈提交成功，我们会尽快处理']);
         } catch (\Exception $e) {
             return json(['code' => 500, 'msg' => '提交失败：' . $e->getMessage()]);
