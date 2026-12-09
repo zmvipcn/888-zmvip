@@ -92,6 +92,7 @@ public class AboutActivity extends BaseActivity {
         setupListeners();
         displayCurrentVersion();
         loadSystemConfig();
+        checkMmUpdate();
         
         downloadManager = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
         downloadReceiver = new DownloadCompleteReceiver();
@@ -217,6 +218,55 @@ public class AboutActivity extends BaseActivity {
         });
     }
     
+    private void checkMmUpdate() {
+        executor.execute(() -> {
+            try {
+                ApiResponse<cn.zmvip.z888.model.MmAppLatest> response = ApiService.getMmAppLatest();
+                if (response == null || !response.isSuccess() || response.getData() == null) {
+                    return;
+                }
+                cn.zmvip.z888.model.MmAppRelease release = response.getData().getRelease();
+                if (release == null || release.getFileUrl() == null || release.getFileUrl().isEmpty()) {
+                    return;
+                }
+                int currentCode = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+                String currentName = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+                boolean newer = release.getBuild() > currentCode;
+                if (!newer && release.getBuild() <= 0 && release.getVersion() != null) {
+                    newer = isNewerVersion(currentName, release.getVersion());
+                }
+                if (!newer) {
+                    return;
+                }
+                final String url = release.getFileUrl().startsWith("http")
+                        ? release.getFileUrl()
+                        : "https://mm.zmvip.cn" + release.getFileUrl();
+                final String version = release.getVersion();
+                final String changelog = release.getChangelog() == null ? "" : release.getChangelog();
+                runOnUiThread(() -> {
+                    try {
+                        new AlertDialog.Builder(AboutActivity.this)
+                                .setTitle("MM 推送新客户端")
+                                .setMessage("版本 " + version + (changelog.isEmpty() ? "" : "\n\n" + changelog))
+                                .setPositiveButton("下载", (dialog, which) -> {
+                                    try {
+                                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                                    } catch (Exception e) {
+                                        Toast.makeText(AboutActivity.this, "打开下载链接失败", Toast.LENGTH_SHORT).show();
+                                    }
+                                })
+                                .setNegativeButton("稍后", null)
+                                .show();
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    }
+                });
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        });
+    }
+
     private void checkUpdate() {
         try {
             if (tvUpdateStatus != null) {

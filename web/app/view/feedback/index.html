@@ -253,6 +253,7 @@ function loadAppInfo() {
                 html += '</a>';
                 html += '</div>';
                 
+                window.currentAppVersion = app.version;
                 container.innerHTML = html;
             } else {
                 document.getElementById('appDownloadArea').innerHTML = '<div class="text-center text-muted"><i class="bi bi-x-circle fs-1"></i><p class="mt-2">暂无APP版本</p></div>';
@@ -260,7 +261,39 @@ function loadAppInfo() {
         })
         .catch(() => {
             document.getElementById('appDownloadArea').innerHTML = '<div class="text-center text-muted"><i class="bi bi-x-circle fs-1"></i><p class="mt-2">加载失败</p></div>';
+        })
+        .finally(() => {
+            loadMmAppInfo();
         });
+}
+
+function loadMmAppInfo() {
+    fetch('/api/mm/app-latest?platform=android', {credentials: 'same-origin'})
+        .then(r => r.json())
+        .then(data => {
+            if (!data || data.code !== 200 || !data.data || !data.data.release) return;
+            const release = data.data.release;
+            if (window.currentAppVersion && release.version === window.currentAppVersion) return;
+            const container = document.getElementById('appDownloadArea');
+            if (!container) return;
+            const url = (release.file_url || '').startsWith('http')
+                ? release.file_url
+                : 'https://mm.zmvip.cn' + (release.file_url || '');
+            const div = document.createElement('div');
+            div.className = 'mt-3 pt-3 border-top';
+            div.innerHTML = '<div class="text-muted small mb-1"><i class="bi bi-cloud-arrow-down"></i> MM 推送客户端</div>' +
+                '<div class="fw-bold">v' + escapeHtml(release.version || '') + '</div>' +
+                (release.changelog ? '<div class="small text-muted mb-2" style="white-space:pre-wrap;">' + escapeHtml(release.changelog) + '</div>' : '') +
+                '<a class="btn btn-sm btn-outline-primary" target="_blank" href="' + escapeHtml(url) + '">下载 MM 推送版本</a>';
+            container.appendChild(div);
+        })
+        .catch(() => {});
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text == null ? '' : String(text);
+    return div.innerHTML;
 }
 
 function formatFileSize(bytes) {

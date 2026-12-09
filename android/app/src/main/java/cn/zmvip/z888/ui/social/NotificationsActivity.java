@@ -35,12 +35,15 @@ public class NotificationsActivity extends BaseActivity {
     private TextView tvEmpty;
     private TextView tvTodoTab;
     private TextView tvNotificationTab;
+    private TextView tvMmNoticeTab;
     private TextView tvMarkAllRead;
     private final ExecutorService executorService = Executors.newSingleThreadExecutor();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private int currentTab = 0; // 0: 待办事项, 1: 通知消息
     private List<Notification> currentNotifications = new ArrayList<>();
     private List<TodoItem> currentTodoItems = new ArrayList<>();
+    private long mmLastSeenId = 0;
+    private long mmMaxId = 0;
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -73,6 +76,7 @@ public class NotificationsActivity extends BaseActivity {
             tvMarkAllRead = findViewById(R.id.tvMarkAllRead);
             tvTodoTab = findViewById(R.id.tvTodoTab);
             tvNotificationTab = findViewById(R.id.tvNotificationTab);
+            tvMmNoticeTab = findViewById(R.id.tvMmNoticeTab);
             progressBar = findViewById(R.id.progressBar);
             tvEmpty = findViewById(R.id.tvEmpty);
             
@@ -164,6 +168,9 @@ public class NotificationsActivity extends BaseActivity {
         if (tvNotificationTab != null) {
             tvNotificationTab.setOnClickListener(v -> switchTab(1));
         }
+        if (tvMmNoticeTab != null) {
+            tvMmNoticeTab.setOnClickListener(v -> switchTab(2));
+        }
         if (tvMarkAllRead != null) {
             tvMarkAllRead.setOnClickListener(v -> markAllAsRead());
         }
@@ -171,32 +178,25 @@ public class NotificationsActivity extends BaseActivity {
     
     private void switchTab(int tab) {
         currentTab = tab;
-        
-        if (tvTodoTab != null) {
-            if (tab == 0) {
-                tvTodoTab.setTextColor(getResources().getColor(android.R.color.white));
-                tvTodoTab.setTypeface(null, android.graphics.Typeface.BOLD);
-                tvTodoTab.setBackgroundResource(R.drawable.bg_tab_selected);
-            } else {
-                tvTodoTab.setTextColor(getResources().getColor(R.color.text_secondary));
-                tvTodoTab.setTypeface(null, android.graphics.Typeface.NORMAL);
-                tvTodoTab.setBackgroundResource(R.drawable.bg_tab_unselected);
-            }
-        }
-        
-        if (tvNotificationTab != null) {
-            if (tab == 1) {
-                tvNotificationTab.setTextColor(getResources().getColor(android.R.color.white));
-                tvNotificationTab.setTypeface(null, android.graphics.Typeface.BOLD);
-                tvNotificationTab.setBackgroundResource(R.drawable.bg_tab_selected);
-            } else {
-                tvNotificationTab.setTextColor(getResources().getColor(R.color.text_secondary));
-                tvNotificationTab.setTypeface(null, android.graphics.Typeface.NORMAL);
-                tvNotificationTab.setBackgroundResource(R.drawable.bg_tab_unselected);
-            }
-        }
-        
+
+        styleTab(tvTodoTab, tab == 0);
+        styleTab(tvNotificationTab, tab == 1);
+        styleTab(tvMmNoticeTab, tab == 2);
+
         loadData();
+    }
+
+    private void styleTab(TextView tab, boolean selected) {
+        if (tab == null) return;
+        if (selected) {
+            tab.setTextColor(getResources().getColor(android.R.color.white));
+            tab.setTypeface(null, android.graphics.Typeface.BOLD);
+            tab.setBackgroundResource(R.drawable.bg_tab_selected);
+        } else {
+            tab.setTextColor(getResources().getColor(R.color.text_secondary));
+            tab.setTypeface(null, android.graphics.Typeface.NORMAL);
+            tab.setBackgroundResource(R.drawable.bg_tab_unselected);
+        }
     }
     
     private void loadData() {
@@ -215,8 +215,10 @@ public class NotificationsActivity extends BaseActivity {
         
         if (currentTab == 0) {
             loadTodoItems();
-        } else {
+        } else if (currentTab == 1) {
             loadNotifications();
+        } else {
+            loadMmNotices();
         }
     }
     
@@ -288,6 +290,65 @@ public class NotificationsActivity extends BaseActivity {
         });
     }
     
+    private void loadMmNotices() {
+        final int userId = cn.zmvip.z888.utils.PreferenceManager.getUserId();
+        final String prefKey = "mm_notice_last_id_" + userId;
+        mmLastSeenId = getSharedPreferences("mm_notice", MODE_PRIVATE).getLong(prefKey, 0);
+        executorService.execute(() -> {
+            try {
+                ApiResponse<cn.zmvip.z888.model.MmNoticeResponse> response = ApiService.getMmNotices();
+                handler.post(() -> {
+                    if (progressBar != null) {
+                        progressBar.setVisibility(View.GONE);
+                    }
+                    if (response != null && response.isSuccess() && response.getData() != null) {
+                        java.util.List<Notification> notices = new ArrayList<>();
+                        mmMaxId = mmLastSeenId;
+                        for (cn.zmvip.z888.model.MmNotice notice : response.getData().getList()) {
+                            if (notice.getId() > mmMaxId) mmMaxId = notice.getId();
+                            Notification item = notice.toNotification();
+                            item.setIsRead(notice.getId() <= mmLastSeenId ? 1 : 0);
+                            notices.add(item);
+                        }
+                        currentNotifications = notices;
+                        updateNotificationUI();
+                    } else {
+                        if (tvEmpty != null) {
+                            tvEmpty.setVisibility(View.VISIBLE);
+                            tvEmpty.setText("MM 通知加载失败");
+                        }
+                    }
+                });
+            } catch (Exception e) {
+                e.printStackTrace();
+                handler.post(() -> {
+                    if (progressBar != null) {
+                        progressBar.setVisibility(View.GONE);
+                    }
+                    if (tvEmpty != null) {
+                        tvEmpty.setVisibility(View.VISIBLE);
+                        tvEmpty.setText("MM 通知加载失败: " + e.getMessage());
+                    }
+                });
+            }
+        });
+    }
+
+    private void markMmNoticesRead() {
+        final int userId = cn.zmvip.z888.utils.PreferenceManager.getUserId();
+        final String prefKey = "mm_notice_last_id_" + userId;
+        getSharedPreferences("mm_notice", MODE_PRIVATE).edit().putLong(prefKey, mmMaxId).apply();
+        mmLastSeenId = mmMaxId;
+        for (Notification notification : currentNotifications) {
+            notification.setIsRead(1);
+        }
+        if (notificationAdapter != null) {
+            notificationAdapter.notifyDataSetChanged();
+        }
+        updateNotificationUI();
+        Toast.makeText(this, "已全部标记为已读", Toast.LENGTH_SHORT).show();
+    }
+
     private void updateTodoUI() {
         if (currentTodoItems.isEmpty()) {
             if (tvEmpty != null) {
@@ -315,7 +376,7 @@ public class NotificationsActivity extends BaseActivity {
         if (currentNotifications.isEmpty()) {
             if (tvEmpty != null) {
                 tvEmpty.setVisibility(View.VISIBLE);
-                tvEmpty.setText("暂无通知消息");
+                tvEmpty.setText(currentTab == 2 ? "暂无 MM 通知" : "暂无通知消息");
             }
             if (recyclerView != null) {
                 recyclerView.setVisibility(View.GONE);
@@ -607,6 +668,11 @@ public class NotificationsActivity extends BaseActivity {
         if (notification.isRead()) {
             return;
         }
+
+        if ("mm_notice".equals(notification.getType())) {
+            markMmNoticesRead();
+            return;
+        }
         
         executorService.execute(() -> {
             try {
@@ -632,6 +698,10 @@ public class NotificationsActivity extends BaseActivity {
     }
     
     private void markAllAsRead() {
+        if (currentTab == 2) {
+            markMmNoticesRead();
+            return;
+        }
         executorService.execute(() -> {
             try {
                 ApiResponse<Object> response = ApiService.markAllNotificationsRead();

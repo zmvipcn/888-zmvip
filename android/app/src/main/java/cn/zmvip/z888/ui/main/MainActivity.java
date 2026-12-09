@@ -57,7 +57,7 @@ public class MainActivity extends BaseActivity {
     private TextView tvTabAddAsset;
     private TextView tvTabAddTransfer;
     private TextView toolbarTitle;
-    private TextView tvMmEntry;
+    private View tvMmEntry;
     private ImageView ivAdd;
     private BottomNavigationView bottomNavigation;
     private Fragment homeFragment;
@@ -227,14 +227,39 @@ public class MainActivity extends BaseActivity {
     }
     
     private void openMmCenter() {
-        try {
-            Intent intent = new Intent(this, WebViewActivity.class);
-            intent.putExtra("url", "https://mm.zmvip.cn");
-            intent.putExtra("title", "MM 用户中心");
-            startActivity(intent);
-        } catch (Exception e) {
-            e.printStackTrace();
+        if (executor == null) {
+            executor = Executors.newSingleThreadExecutor();
         }
+        Toast.makeText(this, "正在进入 MM 用户中心...", Toast.LENGTH_SHORT).show();
+        executor.execute(() -> {
+            String token = null;
+            String userJson = null;
+            try {
+                ApiResponse<cn.zmvip.z888.model.MmSession> response = ApiService.getMmSession();
+                if (response != null && response.isSuccess() && response.getData() != null) {
+                    token = response.getData().getToken();
+                    if (response.getData().getUser() != null) {
+                        userJson = response.getData().getUser().toString();
+                    }
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            final String mmToken = token;
+            final String mmUser = userJson;
+            runOnUiThread(() -> {
+                if (mmToken == null || mmToken.isEmpty()) {
+                    Toast.makeText(this, "MM 登录状态已失效，请重新登录", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                Intent intent = new Intent(this, WebViewActivity.class);
+                intent.putExtra("url", "https://mm.zmvip.cn");
+                intent.putExtra("title", "MM 用户中心");
+                intent.putExtra("mm_token", mmToken);
+                intent.putExtra("mm_user", mmUser);
+                startActivity(intent);
+            });
+        });
     }
     
     private void showAddMenu() {
@@ -436,10 +461,9 @@ public class MainActivity extends BaseActivity {
         } else if (fragment == socialFragment) {
             llTabs.setVisibility(View.GONE);
             llAddTabs.setVisibility(View.GONE);
-            toolbarTitle.setVisibility(View.VISIBLE);
+            toolbarTitle.setVisibility(View.GONE);
             tvMmEntry.setVisibility(View.VISIBLE);
             ivAdd.setVisibility(View.VISIBLE);
-            toolbarTitle.setText("社交");
         } else {
             llTabs.setVisibility(View.GONE);
             llAddTabs.setVisibility(View.GONE);

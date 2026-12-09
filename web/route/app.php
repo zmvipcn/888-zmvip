@@ -92,6 +92,9 @@ Route::group('api', function() {
     Route::get('stocks', 'api/getMultipleStocks');
     Route::get('indices', 'api/getIndices');
     Route::get('userInfo', 'api/userInfo');
+    Route::get('mmSession', 'api/mmSession');
+    Route::get('mm/notices', 'api/mmNotices');
+    Route::get('mm/app-latest', 'api/mmAppLatest');
     Route::get('user-info', 'api/getUserInfo');
     Route::get('user-info-by-username', 'api/getUserInfoByUsername');
     Route::get('csrfToken', 'api/csrfToken');
@@ -207,8 +210,6 @@ Route::group('admin', function() {
     Route::get('users/getOperations', 'admin.users/getOperations');
     Route::get('users', 'admin.users/index');
     Route::post('users', 'admin.users/index');
-    Route::post('settings/testSms', 'admin.settings/testSms');
-    Route::post('settings/testEmail', 'admin.settings/testEmail');
     Route::post('settings/saveOssConfig', 'admin.settings/saveOssConfig');
     Route::get('settings/getOssConfig', 'admin.settings/getOssConfig');
     Route::post('settings/testOss', 'admin.settings/testOss');

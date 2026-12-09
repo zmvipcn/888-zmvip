@@ -11,6 +11,9 @@ public class ApiConfig {
     public static final String API_CHECK_LOGIN = "/api/checkLogin";
     public static final String API_VERIFY_SECOND_PASSWORD = "/api/verify-second-password";
     public static final String API_USER_INFO = "/api/userInfo";
+    public static final String API_MM_SESSION = "/api/mmSession";
+    public static final String API_MM_NOTICES = "/api/mm/notices";
+    public static final String API_MM_APP_LATEST = "/api/mm/app-latest";
     public static final String API_CSRF_TOKEN = "/api/csrfToken";
     
     public static final String API_ASSETS = "/api/assets";

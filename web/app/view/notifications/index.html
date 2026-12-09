@@ -8,13 +8,6 @@
         </button>
     </div>
     <div class="card-body">
-        <div class="alert alert-info py-2 mb-3">
-            <small><i class="bi bi-info-circle me-1"></i> 通知消息将通过邮件的方式发送到您绑定的邮箱。</small>
-            {if condition="!$hasEmail"}
-            <br><small class="text-danger"><i class="bi bi-exclamation-triangle me-1"></i> 您尚未绑定邮箱，<a href="{:url('settings/index')}#emailSection" class="alert-link">点击此处绑定邮箱</a>，以便接收邮件通知。</small>
-            {/if}
-        </div>
-        
         {if condition="!empty($notifications)"}
         <div class="list-group list-group-flush">
             {foreach name="notifications" item="n"}
@@ -53,6 +46,18 @@
     </div>
 </div>
 
+<div class="card mt-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0"><i class="bi bi-chat-square-text"></i> MM 系统通知</h6>
+        <button class="btn btn-sm btn-outline-secondary" onclick="mmMarkAllRead()">
+            <i class="bi bi-check-all"></i> 全部已读
+        </button>
+    </div>
+    <div class="card-body" id="mmNoticeList">
+        <div class="text-center text-muted py-4">加载中...</div>
+    </div>
+</div>
+
 <form id="markReadForm" method="post" action="/notifications/markRead">
     <input type="hidden" name="id" id="markReadId" value="">
 </form>
@@ -79,6 +84,63 @@ function handleClick(id, link) {
         form.submit();
     }
 }
+
+var mmNoticeKey = 'mm_notice_last_id_{$currentUser.id}';
+var mmLastSeen = parseInt(localStorage.getItem(mmNoticeKey) || '0', 10);
+var mmMaxId = mmLastSeen;
+
+function escapeHtml(text) {
+    var div = document.createElement('div');
+    div.textContent = text == null ? '' : String(text);
+    return div.innerHTML;
+}
+
+function loadMmNotices() {
+    fetch('/api/mm/notices?since_id=0&limit=50', {credentials: 'same-origin'})
+        .then(function(response) { return response.json(); })
+        .then(function(data) {
+            var box = document.getElementById('mmNoticeList');
+            if (!box) return;
+            if (!data || data.code !== 200 || !data.data || !Array.isArray(data.data.list)) {
+                box.innerHTML = '<div class="text-center text-muted py-4">系统通知加载失败</div>';
+                return;
+            }
+            var list = data.data.list;
+            if (list.length === 0) {
+                box.innerHTML = '<div class="text-center text-muted py-4">暂无系统通知</div>';
+                return;
+            }
+            var html = '<div class="list-group list-group-flush">';
+            list.forEach(function(item) {
+                var id = parseInt(item.id || 0, 10);
+                if (id > mmMaxId) mmMaxId = id;
+                var isNew = id > mmLastSeen;
+                html += '<div class="list-group-item' + (isNew ? ' list-group-item-primary' : '') + '">' +
+                    '<div class="d-flex w-100 justify-content-between align-items-start">' +
+                    '<div class="d-flex align-items-start">' +
+                    '<div class="me-3" style="width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0;"><i class="bi bi-megaphone"></i></div>' +
+                    '<div><h6 class="mb-1 fw-bold">' + escapeHtml(item.title) + '</h6>' +
+                    '<p class="mb-1 text-muted small" style="white-space:pre-wrap;">' + escapeHtml(item.content) + '</p></div>' +
+                    '</div><div class="text-end"><small class="text-muted">' + escapeHtml((item.created_at || '').replace('T', ' ').substring(0, 16)) + '</small>' +
+                    (isNew ? '<br><span class="badge bg-primary mt-1">新</span>' : '') +
+                    '</div></div></div>';
+            });
+            html += '</div>';
+            box.innerHTML = html;
+        })
+        .catch(function() {
+            var box = document.getElementById('mmNoticeList');
+            if (box) box.innerHTML = '<div class="text-center text-muted py-4">系统通知加载失败</div>';
+        });
+}
+
+function mmMarkAllRead() {
+    localStorage.setItem(mmNoticeKey, String(mmMaxId));
+    mmLastSeen = mmMaxId;
+    loadMmNotices();
+}
+
+loadMmNotices();
 
 function markAllRead() {
     if (confirm('确定将所有通知标记为已读吗？')) {

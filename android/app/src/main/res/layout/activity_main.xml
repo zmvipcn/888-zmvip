@@ -18,21 +18,20 @@
             app:subtitleTextColor="@color/white"
             app:navigationIconTint="@color/white">
             
-            <LinearLayout
+            <RelativeLayout
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-                
+                android:layout_height="match_parent">
+
                 <LinearLayout
                     android:id="@+id/llTabs"
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="match_parent"
-                    android:layout_weight="1"
+                    android:layout_alignParentStart="true"
+                    android:layout_centerVertical="true"
                     android:orientation="horizontal"
                     android:gravity="center_vertical"
                     android:visibility="gone">
-                    
+
                     <TextView
                         android:id="@+id/tvTabMine"
                         android:layout_width="wrap_content"
@@ -47,7 +46,7 @@
                         android:textStyle="bold"
                         android:clickable="true"
                         android:focusable="true" />
-                    
+
                     <TextView
                         android:id="@+id/tvTabFund"
                         android:layout_width="wrap_content"
@@ -62,18 +61,19 @@
                         android:alpha="0.6"
                         android:clickable="true"
                         android:focusable="true" />
-                
+
                 </LinearLayout>
-                
+
                 <LinearLayout
                     android:id="@+id/llAddTabs"
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="match_parent"
-                    android:layout_weight="1"
+                    android:layout_alignParentStart="true"
+                    android:layout_centerVertical="true"
                     android:orientation="horizontal"
-                    android:gravity="center"
+                    android:gravity="center_vertical"
                     android:visibility="gone">
-                    
+
                     <TextView
                         android:id="@+id/tvTabAddAsset"
                         android:layout_width="wrap_content"
@@ -88,7 +88,7 @@
                         android:textStyle="bold"
                         android:clickable="true"
                         android:focusable="true" />
-                    
+
                     <TextView
                         android:id="@+id/tvTabAddTransfer"
                         android:layout_width="wrap_content"
@@ -103,53 +103,73 @@
                         android:alpha="0.6"
                         android:clickable="true"
                         android:focusable="true" />
-                
+
                 </LinearLayout>
-                
+
                 <TextView
                     android:id="@+id/toolbarTitle"
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
+                    android:layout_centerInParent="true"
                     android:text=""
                     android:textColor="@color/white"
                     android:textSize="18sp"
                     android:textStyle="bold"
                     android:gravity="center"
                     android:visibility="gone" />
-                
-                <TextView
+
+                <LinearLayout
                     android:id="@+id/tvMmEntry"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="4dp"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp"
-                    android:paddingTop="6dp"
-                    android:paddingBottom="6dp"
-                    android:text="MM"
-                    android:textColor="@color/white"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
+                    android:layout_centerInParent="true"
+                    android:orientation="vertical"
                     android:gravity="center"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="4dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="打开 MM 用户中心"
                     android:clickable="true"
                     android:focusable="true"
-                    android:visibility="gone" />
-                
+                    android:visibility="gone">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="MM 用户中心"
+                        android:textColor="@color/white"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        android:gravity="center" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="消息 · 钱包 · 系统通知"
+                        android:textColor="@color/white"
+                        android:textSize="10sp"
+                        android:alpha="0.85"
+                        android:gravity="center" />
+
+                </LinearLayout>
+
                 <ImageView
                     android:id="@+id/ivAdd"
                     android:layout_width="36dp"
                     android:layout_height="36dp"
+                    android:layout_alignParentEnd="true"
+                    android:layout_centerVertical="true"
+                    android:layout_marginEnd="8dp"
                     android:src="@drawable/ic_add"
                     app:tint="@color/white"
                     android:contentDescription="添加"
                     android:clickable="true"
                     android:focusable="true"
                     android:visibility="gone" />
-            
-            </LinearLayout>
+
+            </RelativeLayout>
         
         </androidx.appcompat.widget.Toolbar>
     

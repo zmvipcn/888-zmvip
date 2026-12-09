@@ -17,11 +17,15 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebStorage;
+import android.webkit.WebViewDatabase;
 import android.widget.ImageView;
 import android.widget.PopupMenu;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import org.json.JSONObject;
 
 
 import cn.zmvip.z888.BaseActivity;
@@ -36,6 +40,11 @@ public class WebViewActivity extends BaseActivity {
     private ImageView ivMore;
     private TextView tvTitle;
     private String currentUrl;
+    private String mmToken;
+    private String mmUser;
+    private boolean isMmSso;
+    private boolean mmInjected;
+    private boolean mmCleared;
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -47,6 +56,9 @@ public class WebViewActivity extends BaseActivity {
             String title = getIntent().getStringExtra("title");
             String url = getIntent().getStringExtra("url");
             currentUrl = url;
+            mmToken = getIntent().getStringExtra("mm_token");
+            mmUser = getIntent().getStringExtra("mm_user");
+            isMmSso = url != null && url.startsWith("https://mm.zmvip.cn");
             
             android.util.Log.d("WebViewActivity", "标题: " + title + ", URL: " + url);
             
@@ -57,7 +69,7 @@ public class WebViewActivity extends BaseActivity {
             }
             
             if (ivClose != null) {
-                ivClose.setOnClickListener(v -> finish());
+                ivClose.setOnClickListener(v -> closeWithMmCleanup());
             }
             
             if (ivMore != null) {
@@ -174,6 +186,14 @@ public class WebViewActivity extends BaseActivity {
                 }
                 
                 @Override
+                public void onPageFinished(WebView view, String url) {
+                    super.onPageFinished(view, url);
+                    if (isMmSso && !mmInjected && mmToken != null && !mmToken.isEmpty()) {
+                        injectMmSession(view);
+                    }
+                }
+
+                @Override
                 public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
                     android.util.Log.e("WebViewActivity", "加载错误: " + errorCode + ", " + description);
                     Toast.makeText(WebViewActivity.this, "加载失败: " + description, Toast.LENGTH_LONG).show();
@@ -206,11 +226,56 @@ public class WebViewActivity extends BaseActivity {
         }
     }
     
+    private void injectMmSession(WebView view) {
+        try {
+            mmInjected = true;
+            String token = JSONObject.quote(mmToken);
+            String user = JSONObject.quote(mmUser != null && !mmUser.isEmpty() ? mmUser : "{}");
+            String js = "(function(){try{localStorage.setItem('mm_token'," + token +
+                    ");localStorage.setItem('mm_user'," + user +
+                    ");window.location.replace('/me');}catch(e){}})();";
+            view.evaluateJavascript(js, null);
+        } catch (Exception e) {
+            android.util.Log.e("WebViewActivity", "注入 MM 登录态失败", e);
+        }
+    }
+
+    private void closeWithMmCleanup() {
+        if (!isMmSso || webView == null || mmCleared) {
+            finish();
+            return;
+        }
+        mmCleared = true;
+        try {
+            String js = "(function(){try{localStorage.removeItem('mm_token');localStorage.removeItem('mm_user');localStorage.removeItem('mm_accounts');}catch(e){}})();";
+            webView.evaluateJavascript(js, value -> finish());
+        } catch (Exception e) {
+            finish();
+        }
+    }
+
+    public static void clearMmWebStorage(Context context) {
+        try {
+            WebStorage.getInstance().deleteAllData();
+            CookieManager.getInstance().removeAllCookies(null);
+            CookieManager.getInstance().flush();
+            WebViewDatabase.getInstance(context).clearFormData();
+        } catch (Exception e) {
+            android.util.Log.e("WebViewActivity", "清理 MM Web 登录态失败", e);
+        }
+    }
+
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
-        if (keyCode == KeyEvent.KEYCODE_BACK && webView.canGoBack()) {
-            webView.goBack();
-            return true;
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (webView != null && webView.canGoBack()) {
+                webView.goBack();
+                return true;
+            }
+            if (isMmSso) {
+                closeWithMmCleanup();
+                return true;
+            }
         }
         return super.onKeyDown(keyCode, event);
     }

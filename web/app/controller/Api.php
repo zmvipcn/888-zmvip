@@ -142,8 +142,86 @@ class Api extends BaseController
     
     public function logout()
     {
+        $token = (string) Session::get('mm_token', '');
+        if ($token !== '') {
+            try {
+                (new \app\service\MmOpenApiService())->logout($token);
+            } catch (Exception $e) {
+            }
+        }
         Session::clear();
         return $this->jsonSuccess(null, '退出成功');
+    }
+
+    public function mmSession()
+    {
+        if (!$this->isLoggedIn()) {
+            return $this->jsonError('请先登录', 401);
+        }
+
+        $token = (string) Session::get('mm_token', '');
+        if ($token === '') {
+            return $this->jsonError('用户中心登录已失效，请重新登录', 401);
+        }
+
+        $service = new \app\service\MmOpenApiService();
+        $user = $service->me($token);
+        if ($user === null) {
+            return $this->jsonError('用户中心登录已过期，请重新登录', 401);
+        }
+
+        $user['id'] = (int) ($user['uid'] ?? 0);
+
+        return $this->jsonSuccess([
+            'token' => $token,
+            'expiresAt' => Session::get('mm_expires_at', ''),
+            'user' => $user,
+        ], '获取成功');
+    }
+
+    public function mmNotices(Request $request)
+    {
+        if (!$this->isLoggedIn()) {
+            return $this->jsonError('请先登录', 401);
+        }
+
+        $sinceId = max(0, (int) $request->get('since_id', 0));
+        $limit = max(1, min(100, (int) $request->get('limit', 50)));
+
+        $result = (new \app\service\MmOpenApiService())->notices($sinceId, $limit);
+        if (($result['ok'] ?? false) !== true) {
+            return $this->jsonError((string) ($result['message'] ?? '获取系统通知失败'), 500);
+        }
+
+        $data = is_array($result['data'] ?? null) ? $result['data'] : [];
+        $list = is_array($data['list'] ?? null) ? $data['list'] : [];
+        $lastId = 0;
+        foreach ($list as $item) {
+            $lastId = max($lastId, (int) ($item['id'] ?? 0));
+        }
+
+        return $this->jsonSuccess([
+            'list' => $list,
+            'last_id' => $lastId,
+        ], '获取成功');
+    }
+
+    public function mmAppLatest(Request $request)
+    {
+        if (!$this->isLoggedIn()) {
+            return $this->jsonError('请先登录', 401);
+        }
+
+        $platform = (string) $request->get('platform', 'android');
+        $result = (new \app\service\MmOpenApiService())->appLatest($platform);
+        if (($result['ok'] ?? false) !== true) {
+            return $this->jsonError((string) ($result['message'] ?? '获取客户端版本失败'), 500);
+        }
+
+        $data = is_array($result['data'] ?? null) ? $result['data'] : [];
+        return $this->jsonSuccess([
+            'release' => $data['release'] ?? null,
+        ], '获取成功');
     }
     
     public function checkLogin()

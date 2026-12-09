@@ -171,12 +171,22 @@ class Login extends BaseController
     public function logout()
     {
         logOperation('logout', 'auth', '用户退出');
+        $token = (string) Session::get('mm_token', '');
+        if ($token !== '') {
+            try {
+                (new \app\service\MmOpenApiService())->logout($token);
+            } catch (\Exception $e) {
+            }
+        }
         Session::delete('user_id');
         Session::delete('username');
         Session::delete('role');
         Session::delete('real_name');
         Session::delete('login_time');
         Session::delete('csrf_token');
+        Session::delete('mm_uid');
+        Session::delete('mm_token');
+        Session::delete('mm_expires_at');
         return redirect(url('login') . '?logout=1');
     }
     

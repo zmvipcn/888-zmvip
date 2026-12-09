@@ -194,6 +194,7 @@ public class SwitchAccountActivity extends BaseActivity {
                         LoginResponse loginResponse = response.getData();
                         User user = loginResponse.getUser();
                         if (user != null) {
+                            cn.zmvip.z888.ui.main.WebViewActivity.clearMmWebStorage(this);
                             PreferenceManager.setUserId(user.getId());
                             PreferenceManager.setUsername(user.getUsername());
                             PreferenceManager.setRealName(user.getRealName());
@@ -214,6 +215,7 @@ public class SwitchAccountActivity extends BaseActivity {
                     }
                 }
 
+                cn.zmvip.z888.ui.main.WebViewActivity.clearMmWebStorage(this);
                 PreferenceManager.clearUserData();
                 runOnUiThread(() -> {
                     Toast.makeText(SwitchAccountActivity.this, "该账号需要重新登录", Toast.LENGTH_LONG).show();

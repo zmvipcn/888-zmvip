@@ -162,6 +162,7 @@ public class SettingsNewActivity extends BaseActivity {
                 e.printStackTrace();
             }
             ApiClient.clearCookies();
+            cn.zmvip.z888.ui.main.WebViewActivity.clearMmWebStorage(this);
             stopService(new Intent(this, MessagePollingService.class));
             PreferenceManager.markAccountLoggedOut(userId);
 

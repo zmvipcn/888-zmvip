@@ -114,6 +114,28 @@ class MmOpenApiService
         ]);
     }
 
+    public function notices(int $sinceId = 0, int $limit = 50): array
+    {
+        $sinceId = max(0, $sinceId);
+        $limit = max(1, min(100, $limit));
+        return $this->request('GET', '/notices?since_id=' . $sinceId . '&limit=' . $limit);
+    }
+
+    public function appLatest(string $platform = 'android'): array
+    {
+        $platforms = ['android', 'android-admin', 'harmony', 'harmony-admin', 'ios'];
+        $platform = in_array($platform, $platforms, true) ? $platform : 'android';
+        return $this->request('GET', '/app/latest?platform=' . $platform);
+    }
+
+    public function logout(string $token): array
+    {
+        if ($token === '') {
+            return ['ok' => false, 'http_code' => 0, 'message' => '缺少用户中心登录令牌', 'data' => null];
+        }
+        return $this->internal('POST', '/auth/logout', null, $token);
+    }
+
     public function login(string $account, string $password): array
     {
         if (!$this->isConfigured()) {

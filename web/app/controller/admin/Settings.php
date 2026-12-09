@@ -8,7 +8,6 @@ use think\facade\Session;
 use think\facade\View;
 use think\facade\Db;
 use app\model\SystemConfig;
-use app\service\VerificationCodeService;
 
 class Settings extends BaseController
 {
@@ -201,64 +200,6 @@ class Settings extends BaseController
         }
         
         return redirect('/admin/settings');
-    }
-    
-    public function testSms()
-    {
-        if (!$this->request->isPost()) {
-            return jsonResponse([], 405, '请求方法不允许');
-        }
-        
-        $phone = $this->request->post('phone', '');
-        
-        if (empty($phone)) {
-            return jsonResponse([], 400, '请输入测试手机号');
-        }
-        
-        if (!preg_match('/^1[3-9]\d{9}$/', $phone)) {
-            return jsonResponse([], 400, '手机号格式不正确');
-        }
-        
-        $codeService = new VerificationCodeService();
-        $testCode = '123456';
-        
-        $result = $codeService->sendSmsCode($phone, $testCode);
-        
-        if ($result['success']) {
-            logOperation('admin_test_sms', 'admin', '测试短信发送到：' . substr($phone, 0, 3) . '****' . substr($phone, -4));
-            return jsonResponse([], 200, '短信发送成功，请查收');
-        } else {
-            return jsonResponse([], 500, $result['message']);
-        }
-    }
-    
-    public function testEmail()
-    {
-        if (!$this->request->isPost()) {
-            return jsonResponse([], 405, '请求方法不允许');
-        }
-        
-        $email = $this->request->post('email', '');
-        
-        if (empty($email)) {
-            return jsonResponse([], 400, '请输入测试邮箱');
-        }
-        
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            return jsonResponse([], 400, '邮箱格式不正确');
-        }
-        
-        $codeService = new VerificationCodeService();
-        $testCode = '123456';
-        
-        $result = $codeService->sendEmailCode($email, $testCode);
-        
-        if ($result['success']) {
-            logOperation('admin_test_email', 'admin', '测试邮件发送到：' . $email);
-            return jsonResponse([], 200, '邮件发送成功，请查收');
-        } else {
-            return jsonResponse([], 500, $result['message']);
-        }
     }
     
     public function saveOssConfig()

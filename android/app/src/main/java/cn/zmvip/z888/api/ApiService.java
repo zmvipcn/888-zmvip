@@ -168,6 +168,24 @@ public class ApiService {
         Type type = new TypeToken<ApiResponse<User>>(){}.getType();
         return gson.fromJson(response, type);
     }
+
+    public static ApiResponse<cn.zmvip.z888.model.MmSession> getMmSession() throws IOException {
+        String response = get(ApiConfig.API_MM_SESSION);
+        Type type = new TypeToken<ApiResponse<cn.zmvip.z888.model.MmSession>>(){}.getType();
+        return gson.fromJson(response, type);
+    }
+
+    public static ApiResponse<cn.zmvip.z888.model.MmNoticeResponse> getMmNotices() throws IOException {
+        String response = get(ApiConfig.API_MM_NOTICES + "?since_id=0&limit=50");
+        Type type = new TypeToken<ApiResponse<cn.zmvip.z888.model.MmNoticeResponse>>(){}.getType();
+        return gson.fromJson(response, type);
+    }
+
+    public static ApiResponse<cn.zmvip.z888.model.MmAppLatest> getMmAppLatest() throws IOException {
+        String response = get(ApiConfig.API_MM_APP_LATEST + "?platform=android");
+        Type type = new TypeToken<ApiResponse<cn.zmvip.z888.model.MmAppLatest>>(){}.getType();
+        return gson.fromJson(response, type);
+    }
     
     public static ApiResponse<Map<String, String>> getCsrfToken() throws IOException {
         String response = get(ApiConfig.API_CSRF_TOKEN);
