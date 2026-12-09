@@ -19,6 +19,7 @@ import com.bumptech.glide.Glide;
 import cn.zmvip.z888.R;
 import cn.zmvip.z888.api.ApiConfig;
 import cn.zmvip.z888.ui.profile.QrLoginScannerActivity;
+import cn.zmvip.z888.utils.CacheUtils;
 import cn.zmvip.z888.utils.PreferenceManager;
 
 public class ProfileFragment extends Fragment {
@@ -144,7 +145,16 @@ public class ProfileFragment extends Fragment {
                 cardClearCache.setOnClickListener(v -> {
                     try {
                         if (getActivity() != null) {
-                            Toast.makeText(getActivity(), "清理缓存功能开发中", Toast.LENGTH_SHORT).show();
+                            String cacheSize = CacheUtils.getTotalCacheSize();
+                            new androidx.appcompat.app.AlertDialog.Builder(getActivity())
+                                    .setTitle("清理缓存")
+                                    .setMessage("当前缓存 " + cacheSize + "，确定清理吗？")
+                                    .setPositiveButton("清理", (dialog, which) -> {
+                                        CacheUtils.clearAllCache();
+                                        Toast.makeText(getActivity(), "缓存已清理", Toast.LENGTH_SHORT).show();
+                                    })
+                                    .setNegativeButton("取消", null)
+                                    .show();
                         }
                     } catch (Exception e) {
                         e.printStackTrace();

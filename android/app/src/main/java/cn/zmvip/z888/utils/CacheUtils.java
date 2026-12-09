@@ -24,11 +24,32 @@ public class CacheUtils {
     }
     
     public static void clearAllCache() {
-        deleteDir(ZMVIPApplication.getContext().getCacheDir());
+        try {
+            cn.zmvip.z888.api.ApiClient.clearHttpCache();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        deleteDirExcept(ZMVIPApplication.getContext().getCacheDir(), "http_cache");
         
         if (Environment.getExternalStorageState().equals(Environment.MEDIA_MOUNTED)) {
             deleteDir(ZMVIPApplication.getContext().getExternalCacheDir());
         }
+    }
+    
+    private static boolean deleteDirExcept(File dir, String keepName) {
+        if (dir == null || !dir.isDirectory()) {
+            return false;
+        }
+        String[] children = dir.list();
+        if (children != null) {
+            for (String child : children) {
+                if (keepName != null && keepName.equals(child)) {
+                    continue;
+                }
+                deleteDir(new File(dir, child));
+            }
+        }
+        return true;
     }
     
     private static boolean deleteDir(File dir) {

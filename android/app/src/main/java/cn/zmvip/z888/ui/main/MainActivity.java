@@ -57,6 +57,7 @@ public class MainActivity extends BaseActivity {
     private TextView tvTabAddAsset;
     private TextView tvTabAddTransfer;
     private TextView toolbarTitle;
+    private TextView tvMmEntry;
     private ImageView ivAdd;
     private BottomNavigationView bottomNavigation;
     private Fragment homeFragment;
@@ -186,6 +187,7 @@ public class MainActivity extends BaseActivity {
             tvTabAddAsset = findViewById(R.id.tvTabAddAsset);
             tvTabAddTransfer = findViewById(R.id.tvTabAddTransfer);
             toolbarTitle = findViewById(R.id.toolbarTitle);
+            tvMmEntry = findViewById(R.id.tvMmEntry);
             ivAdd = findViewById(R.id.ivAdd);
             bottomNavigation = findViewById(R.id.bottomNavigation);
             
@@ -198,6 +200,10 @@ public class MainActivity extends BaseActivity {
             
             if (ivAdd != null) {
                 ivAdd.setOnClickListener(v -> showAddMenu());
+            }
+            
+            if (tvMmEntry != null) {
+                tvMmEntry.setOnClickListener(v -> openMmCenter());
             }
             
             if (tvTabMine != null) {
@@ -215,6 +221,17 @@ public class MainActivity extends BaseActivity {
             if (tvTabAddTransfer != null) {
                 tvTabAddTransfer.setOnClickListener(v -> switchAddTab(1));
             }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+    
+    private void openMmCenter() {
+        try {
+            Intent intent = new Intent(this, WebViewActivity.class);
+            intent.putExtra("url", "https://mm.zmvip.cn");
+            intent.putExtra("title", "MM 用户中心");
+            startActivity(intent);
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -400,30 +417,34 @@ public class MainActivity extends BaseActivity {
     }
     
     private void updateToolbarForFragment(Fragment fragment) {
-        if (llTabs == null || llAddTabs == null || toolbarTitle == null || ivAdd == null) return;
+        if (llTabs == null || llAddTabs == null || toolbarTitle == null || tvMmEntry == null || ivAdd == null) return;
         
         if (fragment == homeFragment) {
             llTabs.setVisibility(View.VISIBLE);
             llAddTabs.setVisibility(View.GONE);
             toolbarTitle.setVisibility(View.GONE);
+            tvMmEntry.setVisibility(View.GONE);
             ivAdd.setVisibility(View.VISIBLE);
             updateTabUI(currentTabPosition);
         } else if (fragment == addFragment) {
             llTabs.setVisibility(View.GONE);
             llAddTabs.setVisibility(View.VISIBLE);
             toolbarTitle.setVisibility(View.GONE);
+            tvMmEntry.setVisibility(View.GONE);
             ivAdd.setVisibility(View.GONE);
             updateAddTabUI(currentAddTabPosition);
         } else if (fragment == socialFragment) {
             llTabs.setVisibility(View.GONE);
             llAddTabs.setVisibility(View.GONE);
             toolbarTitle.setVisibility(View.VISIBLE);
+            tvMmEntry.setVisibility(View.VISIBLE);
             ivAdd.setVisibility(View.VISIBLE);
             toolbarTitle.setText("社交");
         } else {
             llTabs.setVisibility(View.GONE);
             llAddTabs.setVisibility(View.GONE);
             toolbarTitle.setVisibility(View.VISIBLE);
+            tvMmEntry.setVisibility(View.GONE);
             ivAdd.setVisibility(View.GONE);
             
             if (fragment == moreFragment) {
