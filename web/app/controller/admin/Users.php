@@ -9,7 +9,6 @@ use think\facade\View;
 use think\facade\Db;
 use app\model\Users as UserModel;
 use app\service\UserIdService;
-use app\service\VerificationCodeService;
 use app\service\MmOpenApiService;
 
 class Users extends BaseController
@@ -178,8 +177,7 @@ class Users extends BaseController
             } elseif ($action === 'delete_user') {
                 $userId = intval($this->request->post('user_id', 0));
                 $secondPassword = $this->request->post('second_password', '');
-                $verifyCode = $this->request->post('verify_code', '');
-                $verifyType = $this->request->post('verify_type', 'phone');
+                $loginPassword = $this->request->post('login_password', '');
                 
                 if ($userId == 1000) {
                     $error = '超级管理员不可删除！';
@@ -190,32 +188,11 @@ class Users extends BaseController
                         $error = '请先设置您的二级密码！';
                     } elseif (!password_verify($secondPassword, $adminUser['second_password'])) {
                         $error = '二级密码错误！';
-                    } elseif (empty($verifyCode)) {
-                        $error = '请输入验证码！';
+                    } elseif (empty($loginPassword)) {
+                        $error = '请输入登录密码！';
+                    } elseif (!password_verify($loginPassword, $adminUser['password'])) {
+                        $error = '登录密码错误！';
                     } else {
-                        $codeService = new VerificationCodeService();
-                        $verifyTarget = '';
-                        
-                        if ($verifyType === 'phone') {
-                            if (empty($adminUser['phone'])) {
-                                $error = '您的账号未绑定手机号！';
-                            } else {
-                                $verifyTarget = $adminUser['phone'];
-                            }
-                        } else {
-                            if (empty($adminUser['email'])) {
-                                $error = '您的账号未绑定邮箱！';
-                            } else {
-                                $verifyTarget = $adminUser['email'];
-                            }
-                        }
-                        
-                        if (empty($error)) {
-                            if (empty($verifyTarget)) {
-                                $error = '您的账号未绑定手机号或邮箱，无法验证！';
-                            } elseif (!$codeService->verifyCode($verifyType, $verifyTarget, $verifyCode)) {
-                                $error = '验证码错误或已过期！';
-                            } else {
                                 $userToDelete = Db::table('users')->where('id', $userId)->find();
                                 
                                 if ($userToDelete) {
@@ -244,37 +221,9 @@ class Users extends BaseController
                                     logOperation('admin_delete_user', 'admin', "删除用户 ID: {$userId}，用户名: {$userToDelete['username']}");
                                     $success = '用户已删除，ID可复用！';
                                 }
-                            }
-                        }
                     }
                 } else {
                     $error = '不能删除自己！';
-                }
-            } elseif ($action === 'send_delete_verify_code') {
-                $verifyType = $this->request->post('verify_type', 'phone');
-                $adminUser = Db::table('users')->where('id', Session::get('user_id'))->find();
-                
-                $codeService = new VerificationCodeService();
-                
-                if ($verifyType === 'phone') {
-                    if (empty($adminUser['phone'])) {
-                        return json(['error' => '您的账号未绑定手机号']);
-                    }
-                    $result = $codeService->sendCode('phone', $adminUser['phone'], 'delete_user');
-                    $target = substr($adminUser['phone'], 0, 3) . '****' . substr($adminUser['phone'], -4);
-                } else {
-                    if (empty($adminUser['email'])) {
-                        return json(['error' => '您的账号未绑定邮箱']);
-                    }
-                    $result = $codeService->sendCode('email', $adminUser['email'], 'delete_user');
-                    $emailParts = explode('@', $adminUser['email']);
-                    $target = substr($emailParts[0], 0, 2) . '***@' . $emailParts[1];
-                }
-                
-                if ($result) {
-                    return json(['success' => true, 'message' => "验证码已发送至 {$target}"]);
-                } else {
-                    return json(['error' => '验证码发送失败，请稍后重试']);
                 }
             }
         }

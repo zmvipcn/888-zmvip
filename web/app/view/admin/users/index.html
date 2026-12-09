@@ -362,28 +362,9 @@
                         <input type="password" class="form-control" name="second_password" id="delete_second_password" required>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-bold">验证方式</label>
-                        <div class="btn-group w-100 mb-2" role="group">
-                            <input type="radio" class="btn-check" name="verify_type" id="verify_type_phone" value="phone" checked>
-                            <label class="btn btn-outline-primary" for="verify_type_phone">
-                                <i class="bi bi-phone"></i> 手机验证
-                            </label>
-                            <input type="radio" class="btn-check" name="verify_type" id="verify_type_email" value="email">
-                            <label class="btn btn-outline-primary" for="verify_type_email">
-                                <i class="bi bi-envelope"></i> 邮箱验证
-                            </label>
-                        </div>
-                        <small class="text-muted" id="verify_target_hint"></small>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-bold">验证码</label>
-                        <div class="input-group">
-                            <input type="text" class="form-control" name="verify_code" id="delete_verify_code" placeholder="请输入验证码" required>
-                            <button type="button" class="btn btn-outline-primary" id="sendVerifyCodeBtn" onclick="sendDeleteVerifyCode()">
-                                发送验证码
-                            </button>
-                        </div>
-                        <small class="text-muted" id="verifyCodeHint"></small>
+                        <label class="form-label fw-bold">请输入您的登录密码</label>
+                        <input type="password" class="form-control" name="login_password" id="delete_login_password" required>
+                        <small class="text-muted">用于确认是您本人操作</small>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -458,109 +439,9 @@ function showDeleteModal(userId, username, realName) {
     document.getElementById('delete_username_display').textContent = username;
     document.getElementById('delete_realname_display').textContent = realName || '-';
     document.getElementById('delete_second_password').value = '';
-    document.getElementById('delete_verify_code').value = '';
-    document.getElementById('verifyCodeHint').textContent = '';
-    document.getElementById('verify_type_phone').checked = true;
-    updateVerifyTargetHint();
+    document.getElementById('delete_login_password').value = '';
     new bootstrap.Modal(document.getElementById('deleteUserModal')).show();
 }
 
-function updateVerifyTargetHint() {
-    var verifyType = document.querySelector('input[name="verify_type"]:checked').value;
-    var hint = document.getElementById('verify_target_hint');
-    var currentUserPhone = '{$currentUser.phone|default=""}';
-    var currentUserEmail = '{$currentUser.email|default=""}';
-    
-    if (verifyType === 'phone') {
-        if (currentUserPhone) {
-            var maskedPhone = currentUserPhone.substring(0, 3) + '****' + currentUserPhone.substring(7);
-            hint.textContent = '验证码将发送至手机：' + maskedPhone;
-        } else {
-            hint.textContent = '您尚未绑定手机号';
-            hint.className = 'text-danger';
-            return;
-        }
-    } else {
-        if (currentUserEmail) {
-            var parts = currentUserEmail.split('@');
-            var maskedEmail = parts[0].substring(0, 2) + '***@' + parts[1];
-            hint.textContent = '验证码将发送至邮箱：' + maskedEmail;
-        } else {
-            hint.textContent = '您尚未绑定邮箱';
-            hint.className = 'text-danger';
-            return;
-        }
-    }
-    hint.className = 'text-muted';
-}
-
-document.addEventListener('DOMContentLoaded', function() {
-    var verifyTypeRadios = document.querySelectorAll('input[name="verify_type"]');
-    verifyTypeRadios.forEach(function(radio) {
-        radio.addEventListener('change', updateVerifyTargetHint);
-    });
-});
-
-var countdown = 0;
-function sendDeleteVerifyCode() {
-    var btn = document.getElementById('sendVerifyCodeBtn');
-    var verifyType = document.querySelector('input[name="verify_type"]:checked').value;
-    var currentUserPhone = '{$currentUser.phone|default=""}';
-    var currentUserEmail = '{$currentUser.email|default=""}';
-    
-    if (verifyType === 'phone' && !currentUserPhone) {
-        document.getElementById('verifyCodeHint').textContent = '您尚未绑定手机号，请选择邮箱验证';
-        document.getElementById('verifyCodeHint').className = 'text-danger small';
-        return;
-    }
-    
-    if (verifyType === 'email' && !currentUserEmail) {
-        document.getElementById('verifyCodeHint').textContent = '您尚未绑定邮箱，请选择手机验证';
-        document.getElementById('verifyCodeHint').className = 'text-danger small';
-        return;
-    }
-    
-    if (countdown > 0) {
-        return;
-    }
-    
-    btn.disabled = true;
-    btn.textContent = '发送中...';
-    
-    fetch('', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-        body: 'action=send_delete_verify_code&verify_type=' + verifyType + '&csrf_token={$csrf_token}'
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            document.getElementById('verifyCodeHint').textContent = data.message;
-            document.getElementById('verifyCodeHint').className = 'text-success small';
-            countdown = 60;
-            var timer = setInterval(function() {
-                countdown--;
-                if (countdown > 0) {
-                    btn.textContent = countdown + '秒后重发';
-                } else {
-                    btn.textContent = '发送验证码';
-                    btn.disabled = false;
-                    clearInterval(timer);
-                }
-            }, 1000);
-        } else {
-            document.getElementById('verifyCodeHint').textContent = data.error;
-            document.getElementById('verifyCodeHint').className = 'text-danger small';
-            btn.disabled = false;
-            btn.textContent = '发送验证码';
-        }
-    })
-    .catch(function() {
-        document.getElementById('verifyCodeHint').textContent = '发送失败，请稍后重试';
-        document.getElementById('verifyCodeHint').className = 'text-danger small';
-        btn.disabled = false;
-        btn.textContent = '发送验证码';
-    });
-}
 </script>
 {/block}
