@@ -12,6 +12,11 @@ class PersonalInvest extends BaseController
 {
     protected $middleware = [Auth::class];
 
+    private function verifyTradePassword($user, string $password): array
+    {
+        return (new \app\service\MmTradePasswordService())->verify($user, $password);
+    }
+
     private function isApiRequest()
     {
         $pathInfo = $this->request->pathinfo();
@@ -100,12 +105,9 @@ class PersonalInvest extends BaseController
                     $error = $errorMsg;
                 } else {
                     $user = Db::table('users')->where('id', $userId)->find();
-                    if (empty($user['second_password'])) {
-                        $errorMsg = '请先设置二次密码！';
-                        if ($this->isApiRequest()) return $this->apiError($errorMsg);
-                        $error = $errorMsg;
-                    } elseif (!password_verify($secondPassword, $user['second_password'])) {
-                        $errorMsg = '二次密码错误！';
+                    $verify = $user ? $this->verifyTradePassword($user, (string) $secondPassword) : ['ok' => false, 'message' => '用户不存在！'];
+                    if (!$verify['ok']) {
+                        $errorMsg = (string) $verify['message'];
                         if ($this->isApiRequest()) return $this->apiError($errorMsg);
                         $error = $errorMsg;
                     } else {
@@ -274,9 +276,9 @@ class PersonalInvest extends BaseController
                         $error = '该记录没有删除申请！';
                     } else {
                         $user = Db::table('users')->where('id', $userId)->find();
-                        
-                        if (!$user || !password_verify($secondPassword, $user['second_password'])) {
-                            $error = '二次密码错误！';
+                        $verify = $user ? $this->verifyTradePassword($user, (string) $secondPassword) : ['ok' => false, 'message' => '用户不存在！'];
+                        if (!$verify['ok']) {
+                            $error = (string) $verify['message'];
                         } else {
                             Db::table('transfers')
                                 ->where('id', $transferId)
@@ -309,9 +311,9 @@ class PersonalInvest extends BaseController
                         $error = '该记录已确认，无法撤销！';
                     } else {
                         $user = Db::table('users')->where('id', $userId)->find();
-
-                        if (!$user || !password_verify($secondPassword, $user['second_password'])) {
-                            $error = '二次密码错误！';
+                        $verify = $user ? $this->verifyTradePassword($user, (string) $secondPassword) : ['ok' => false, 'message' => '用户不存在！'];
+                        if (!$verify['ok']) {
+                            $error = (string) $verify['message'];
                         } else {
                             Db::table('transfers')->where('id', $transferId)->delete();
                             logOperation('cancel_transfer_request', 'transfers', "撤销投资申请 ID: {$transferId}");
@@ -335,9 +337,9 @@ class PersonalInvest extends BaseController
                         $error = '您没有权限删除此记录！';
                     } else {
                         $user = Db::table('users')->where('id', $userId)->find();
-                        
-                        if (!$user || !password_verify($secondPassword, $user['second_password'])) {
-                            $error = '二次密码错误！';
+                        $verify = $user ? $this->verifyTradePassword($user, (string) $secondPassword) : ['ok' => false, 'message' => '用户不存在！'];
+                        if (!$verify['ok']) {
+                            $error = (string) $verify['message'];
                         } else {
                             $isSelf = ($transfer['from_user_id'] == $userId && $transfer['to_user_id'] == $userId);
                             
@@ -389,9 +391,9 @@ class PersonalInvest extends BaseController
                         $error = '该记录没有删除请求！';
                     } else {
                         $user = Db::table('users')->where('id', $userId)->find();
-                        
-                        if (!$user || !password_verify($secondPassword, $user['second_password'])) {
-                            $error = '二次密码错误！';
+                        $verify = $user ? $this->verifyTradePassword($user, (string) $secondPassword) : ['ok' => false, 'message' => '用户不存在！'];
+                        if (!$verify['ok']) {
+                            $error = (string) $verify['message'];
                         } else {
                             Db::table('transfers')->where('id', $transferId)->delete();
                             \app\service\NetValueService::generateForUser($transfer['from_user_id']);
@@ -419,8 +421,9 @@ class PersonalInvest extends BaseController
                     $error = '无效的请求ID！';
                 } else {
                     $user = Db::table('users')->where('id', $userId)->find();
-                    if (!$user || !password_verify($secondPassword, $user['second_password'])) {
-                        $error = '二级密码错误！';
+                    $verify = $user ? $this->verifyTradePassword($user, (string) $secondPassword) : ['ok' => false, 'message' => '用户不存在！'];
+                    if (!$verify['ok']) {
+                        $error = (string) $verify['message'];
                     } else {
                         $changeRequest = Db::table('investor_change_requests')
                             ->where('id', $requestId)
@@ -465,8 +468,9 @@ class PersonalInvest extends BaseController
                     $error = '无效的请求ID！';
                 } else {
                     $user = Db::table('users')->where('id', $userId)->find();
-                    if (!$user || !password_verify($secondPassword, $user['second_password'])) {
-                        $error = '二级密码错误！';
+                    $verify = $user ? $this->verifyTradePassword($user, (string) $secondPassword) : ['ok' => false, 'message' => '用户不存在！'];
+                    if (!$verify['ok']) {
+                        $error = (string) $verify['message'];
                     } else {
                         $changeRequest = Db::table('investor_change_requests')
                             ->where('id', $requestId)

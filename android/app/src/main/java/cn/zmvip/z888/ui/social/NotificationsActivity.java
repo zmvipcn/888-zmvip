@@ -449,7 +449,7 @@ public class NotificationsActivity extends BaseActivity {
     }
     
     private void confirmTransfer(TodoItem item) {
-        showSecondPasswordDialog("请输入二次密码确认转账", secondPassword -> {
+        showSecondPasswordDialog("请输入交易密码确认转账", secondPassword -> {
             executorService.execute(() -> {
                 try {
                     ApiResponse<Object> response = ApiService.confirmTransfer(item.getTransferId(), secondPassword);
@@ -472,7 +472,7 @@ public class NotificationsActivity extends BaseActivity {
     }
 
     private void rejectTransfer(TodoItem item) {
-        showSecondPasswordDialog("请输入二次密码拒绝申请", secondPassword -> {
+        showSecondPasswordDialog("请输入交易密码拒绝申请", secondPassword -> {
             executorService.execute(() -> {
                 try {
                     ApiResponse<Object> response = ApiService.rejectTransfer(item.getTransferId(), secondPassword);
@@ -495,7 +495,7 @@ public class NotificationsActivity extends BaseActivity {
     }
 
     private void confirmDeleteTransfer(TodoItem item) {
-        showSecondPasswordDialog("请输入二次密码确认删除", secondPassword -> {
+        showSecondPasswordDialog("请输入交易密码确认删除", secondPassword -> {
             executorService.execute(() -> {
                 try {
                     ApiResponse<Object> response = ApiService.confirmDeleteTransfer(item.getTransferId(), secondPassword);
@@ -518,7 +518,7 @@ public class NotificationsActivity extends BaseActivity {
     }
     
     private void cancelTransfer(TodoItem item) {
-        showSecondPasswordDialog("请输入二次密码撤销转账", secondPassword -> {
+        showSecondPasswordDialog("请输入交易密码撤销转账", secondPassword -> {
             executorService.execute(() -> {
                 try {
                     ApiResponse<Object> response = ApiService.cancelTransfer(item.getTransferId(), secondPassword);
@@ -541,7 +541,7 @@ public class NotificationsActivity extends BaseActivity {
     }
     
     private void cancelDeleteTransfer(TodoItem item) {
-        showSecondPasswordDialog("请输入二次密码撤销删除申请", secondPassword -> {
+        showSecondPasswordDialog("请输入交易密码撤销删除申请", secondPassword -> {
             executorService.execute(() -> {
                 try {
                     ApiResponse<Object> response = ApiService.cancelDeleteRequest(item.getTransferId(), secondPassword);
@@ -564,7 +564,7 @@ public class NotificationsActivity extends BaseActivity {
     }
     
     private void confirmInvestorChange(TodoItem item) {
-        showSecondPasswordDialog("请输入二次密码确认变更请求", secondPassword -> {
+        showSecondPasswordDialog("请输入交易密码确认变更请求", secondPassword -> {
             executorService.execute(() -> {
                 try {
                     ApiResponse<Object> response = ApiService.confirmInvestorChange(item.getChangeRequestId(), secondPassword);
@@ -587,7 +587,7 @@ public class NotificationsActivity extends BaseActivity {
     }
     
     private void rejectInvestorChange(TodoItem item) {
-        showSecondPasswordDialog("请输入二次密码拒绝变更请求", secondPassword -> {
+        showSecondPasswordDialog("请输入交易密码拒绝变更请求", secondPassword -> {
             executorService.execute(() -> {
                 try {
                     ApiResponse<Object> response = ApiService.rejectInvestorChange(item.getChangeRequestId(), secondPassword);
@@ -610,7 +610,7 @@ public class NotificationsActivity extends BaseActivity {
     }
     
     private void cancelEditInvestorRequest(TodoItem item) {
-        showSecondPasswordDialog("请输入二次密码撤销变更请求", secondPassword -> {
+        showSecondPasswordDialog("请输入交易密码撤销变更请求", secondPassword -> {
             executorService.execute(() -> {
                 try {
                     ApiResponse<Object> response = ApiService.cancelEditRequest(item.getChangeRequestId(), secondPassword);
@@ -650,7 +650,7 @@ public class NotificationsActivity extends BaseActivity {
         btnConfirm.setOnClickListener(v -> {
             String password = etSecondPassword.getText() != null ? etSecondPassword.getText().toString().trim() : "";
             if (password.isEmpty()) {
-                Toast.makeText(this, "请输入二次密码", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "请输入交易密码", Toast.LENGTH_SHORT).show();
                 return;
             }
             dialog.dismiss();

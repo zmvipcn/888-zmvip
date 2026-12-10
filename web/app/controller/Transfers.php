@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 namespace app\controller;
 
@@ -13,6 +13,11 @@ class Transfers extends BaseController
 {
     protected $middleware = [Auth::class];
     
+    private function verifyTradePassword($user, string $password): array
+    {
+        return (new \app\service\MmTradePasswordService())->verify($user, $password);
+    }
+
     public function index()
     {
         $userId = Session::get('user_id');
@@ -746,8 +751,13 @@ class Transfers extends BaseController
         }
 
         $user = Db::table('users')->where('id', $userId)->find();
-        if (!$user || !password_verify($password, $user['second_password'])) {
-            return ['error' => '二级密码错误！'];
+        if (!$user) {
+            return ['error' => '用户不存在！'];
+        }
+
+        $verify = $this->verifyTradePassword($user, (string) $password);
+        if (!$verify['ok']) {
+            return ['error' => (string) $verify['message']];
         }
 
         $relation = Db::table('profit_sharing')
@@ -809,8 +819,13 @@ class Transfers extends BaseController
         }
 
         $user = Db::table('users')->where('id', $userId)->find();
-        if (!$user || !password_verify($password, $user['second_password'])) {
-            return ['error' => '二级密码错误！'];
+        if (!$user) {
+            return ['error' => '用户不存在！'];
+        }
+
+        $verify = $this->verifyTradePassword($user, (string) $password);
+        if (!$verify['ok']) {
+            return ['error' => (string) $verify['message']];
         }
 
         $request = Db::table('investor_change_requests')
@@ -850,8 +865,13 @@ class Transfers extends BaseController
         }
         
         $user = Db::table('users')->where('id', $userId)->find();
-        if (!$user || !password_verify($password, $user['second_password'])) {
-            return ['error' => '二级密码错误！'];
+        if (!$user) {
+            return ['error' => '用户不存在！'];
+        }
+
+        $verify = $this->verifyTradePassword($user, (string) $password);
+        if (!$verify['ok']) {
+            return ['error' => (string) $verify['message']];
         }
         
         $changeRequest = Db::table('investor_change_requests')
@@ -901,8 +921,13 @@ class Transfers extends BaseController
         }
         
         $user = Db::table('users')->where('id', $userId)->find();
-        if (!$user || !password_verify($password, $user['second_password'])) {
-            return ['error' => '二级密码错误！'];
+        if (!$user) {
+            return ['error' => '用户不存在！'];
+        }
+
+        $verify = $this->verifyTradePassword($user, (string) $password);
+        if (!$verify['ok']) {
+            return ['error' => (string) $verify['message']];
         }
         
         $changeRequest = Db::table('investor_change_requests')
@@ -944,8 +969,13 @@ class Transfers extends BaseController
         }
 
         $user = Db::table('users')->where('id', $userId)->find();
-        if (!$user || !password_verify($password, $user['second_password'])) {
-            return ['error' => '二级密码错误！'];
+        if (!$user) {
+            return ['error' => '用户不存在！'];
+        }
+
+        $verify = $this->verifyTradePassword($user, (string) $password);
+        if (!$verify['ok']) {
+            return ['error' => (string) $verify['message']];
         }
 
         $relation = Db::table('profit_sharing')
@@ -1019,12 +1049,13 @@ class Transfers extends BaseController
         }
         
         $user = Db::table('users')->where('id', $userId)->find();
-        if (empty($user['second_password'])) {
-            return ['error' => '请先设置二次密码！'];
+        if (!$user) {
+            return ['error' => '用户不存在！'];
         }
         
-        if (!password_verify($secondPassword, $user['second_password'])) {
-            return ['error' => '二次密码错误！'];
+        $verify = $this->verifyTradePassword($user, (string) $secondPassword);
+        if (!$verify['ok']) {
+            return ['error' => (string) $verify['message']];
         }
         
         $isSelf = ($friendId == $userId);
@@ -1129,8 +1160,13 @@ class Transfers extends BaseController
         }
         
         $currentUser = Db::table('users')->where('id', $userId)->find();
-        if (!$currentUser || !password_verify($secondPassword, $currentUser['second_password'])) {
-            return ['error' => '二次密码错误！'];
+        if (!$currentUser) {
+            return ['error' => '用户不存在！'];
+        }
+
+        $verify = $this->verifyTradePassword($currentUser, (string) $secondPassword);
+        if (!$verify['ok']) {
+            return ['error' => (string) $verify['message']];
         }
         
         Db::table('transfers')
@@ -1210,8 +1246,13 @@ class Transfers extends BaseController
         }
 
         $currentUser = Db::table('users')->where('id', $userId)->find();
-        if (!$currentUser || !password_verify($secondPassword, $currentUser['second_password'])) {
-            return ['error' => '二次密码错误！'];
+        if (!$currentUser) {
+            return ['error' => '用户不存在！'];
+        }
+
+        $verify = $this->verifyTradePassword($currentUser, (string) $secondPassword);
+        if (!$verify['ok']) {
+            return ['error' => (string) $verify['message']];
         }
 
         Db::table('transfers')->where('id', $transferId)->delete();
@@ -1253,12 +1294,13 @@ class Transfers extends BaseController
         }
         
         $user = Db::table('users')->where('id', $userId)->find();
-        if (empty($user['second_password'])) {
-            return ['error' => '请先设置二次密码！'];
+        if (!$user) {
+            return ['error' => '用户不存在！'];
         }
         
-        if (!password_verify($secondPassword, $user['second_password'])) {
-            return ['error' => '二次密码错误！'];
+        $verify = $this->verifyTradePassword($user, (string) $secondPassword);
+        if (!$verify['ok']) {
+            return ['error' => (string) $verify['message']];
         }
         
         $isSelf = ($transfer['from_user_id'] == $userId && $transfer['to_user_id'] == $userId);
@@ -1328,12 +1370,13 @@ class Transfers extends BaseController
         }
         
         $user = Db::table('users')->where('id', $userId)->find();
-        if (empty($user['second_password'])) {
-            return ['error' => '请先设置二次密码！'];
+        if (!$user) {
+            return ['error' => '用户不存在！'];
         }
         
-        if (!password_verify($secondPassword, $user['second_password'])) {
-            return ['error' => '二次密码错误！'];
+        $verify = $this->verifyTradePassword($user, (string) $secondPassword);
+        if (!$verify['ok']) {
+            return ['error' => (string) $verify['message']];
         }
         
         Db::table('transfers')->where('id', $transferId)->delete();
@@ -1386,12 +1429,13 @@ class Transfers extends BaseController
         }
         
         $user = Db::table('users')->where('id', $userId)->find();
-        if (empty($user['second_password'])) {
-            return ['error' => '请先设置二次密码！'];
+        if (!$user) {
+            return ['error' => '用户不存在！'];
         }
         
-        if (!password_verify($secondPassword, $user['second_password'])) {
-            return ['error' => '二次密码错误！'];
+        $verify = $this->verifyTradePassword($user, (string) $secondPassword);
+        if (!$verify['ok']) {
+            return ['error' => (string) $verify['message']];
         }
         
         Db::table('transfers')->where('id', $transferId)->delete();
@@ -1439,12 +1483,13 @@ class Transfers extends BaseController
         }
         
         $user = Db::table('users')->where('id', $userId)->find();
-        if (empty($user['second_password'])) {
-            return ['error' => '请先设置二次密码！'];
+        if (!$user) {
+            return ['error' => '用户不存在！'];
         }
         
-        if (!password_verify($secondPassword, $user['second_password'])) {
-            return ['error' => '二次密码错误！'];
+        $verify = $this->verifyTradePassword($user, (string) $secondPassword);
+        if (!$verify['ok']) {
+            return ['error' => (string) $verify['message']];
         }
         
         Db::table('transfers')

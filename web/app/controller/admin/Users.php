@@ -62,11 +62,10 @@ class Users extends BaseController
                 $secondPassword = $this->request->post('second_password', '');
                 
                 $adminUser = Db::table('users')->where('id', Session::get('user_id'))->find();
+                $verify = $adminUser ? (new \app\service\MmTradePasswordService())->verify($adminUser, (string) $secondPassword) : ['ok' => false, 'message' => '管理员账号不存在！'];
                 
-                if (empty($adminUser['second_password'])) {
-                    $error = '请先设置您的二级密码！';
-                } elseif (!password_verify($secondPassword, $adminUser['second_password'])) {
-                    $error = '二级密码错误！';
+                if (!$verify['ok']) {
+                    $error = (string) $verify['message'];
                 } else {
                     $userIdService = new UserIdService();
                     $newUserId = $userIdService->getNextAvailableId();
@@ -184,10 +183,9 @@ class Users extends BaseController
                 } elseif ($userId > 0 && $userId != Session::get('user_id')) {
                     $adminUser = Db::table('users')->where('id', Session::get('user_id'))->find();
                     
-                    if (empty($adminUser['second_password'])) {
-                        $error = '请先设置您的二级密码！';
-                    } elseif (!password_verify($secondPassword, $adminUser['second_password'])) {
-                        $error = '二级密码错误！';
+                    $verify = (new \app\service\MmTradePasswordService())->verify($adminUser, (string) $secondPassword);
+                    if (!$verify['ok']) {
+                        $error = (string) $verify['message'];
                     } elseif (empty($loginPassword)) {
                         $error = '请输入登录密码！';
                     } elseif (!password_verify($loginPassword, $adminUser['password'])) {
@@ -773,8 +771,8 @@ class Users extends BaseController
             'upload_avatar' => ['type' => 'avatar', 'title' => '上传头像', 'icon' => 'bi-person-circle', 'color' => 'info'],
             'bind_phone' => ['type' => 'bind', 'title' => '绑定手机', 'icon' => 'bi-phone', 'color' => 'info'],
             'bind_email' => ['type' => 'bind', 'title' => '绑定邮箱', 'icon' => 'bi-envelope', 'color' => 'info'],
-            'set_second_password' => ['type' => 'security', 'title' => '设置二级密码', 'icon' => 'bi-shield-lock', 'color' => 'warning'],
-            'change_second_password' => ['type' => 'security', 'title' => '修改二级密码', 'icon' => 'bi-shield-lock', 'color' => 'warning'],
+            'set_second_password' => ['type' => 'security', 'title' => '设置交易密码', 'icon' => 'bi-shield-lock', 'color' => 'warning'],
+            'change_second_password' => ['type' => 'security', 'title' => '修改交易密码', 'icon' => 'bi-shield-lock', 'color' => 'warning'],
             'send_bind_code' => ['type' => 'verify_code', 'title' => '发送绑定验证码', 'icon' => 'bi-envelope', 'color' => 'info'],
             
             // 资金相关

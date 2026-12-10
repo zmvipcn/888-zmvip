@@ -238,7 +238,7 @@
                     android:id="@+id/tvSecondPasswordTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="设置二次密码"
+                    android:text="设置交易密码"
                     android:textColor="@color/text_primary"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -248,7 +248,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     style="@style/InputStyle"
-                    android:hint="当前二次密码"
+                    android:hint="当前交易密码"
                     android:layout_marginTop="16dp"
                     android:visibility="gone"
                     app:endIconMode="password_toggle">
@@ -266,7 +266,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     style="@style/InputStyle"
-                    android:hint="二次密码(6位)"
+                    android:hint="交易密码(6位)"
                     android:layout_marginTop="16dp"
                     app:endIconMode="password_toggle">
                     
@@ -283,7 +283,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     style="@style/InputStyle"
-                    android:hint="确认二次密码"
+                    android:hint="确认交易密码"
                     android:layout_marginTop="16dp"
                     app:endIconMode="password_toggle">
                     
@@ -300,7 +300,7 @@
                     android:id="@+id/btnSetSecondPassword"
                     android:layout_width="match_parent"
                     android:layout_height="@dimen/button_height"
-                    android:text="设置二次密码"
+                    android:text="设置交易密码"
                     style="@style/ButtonPrimary"
                     android:layout_marginTop="16dp" />
             

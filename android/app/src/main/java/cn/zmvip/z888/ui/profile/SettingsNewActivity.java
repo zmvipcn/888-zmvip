@@ -92,7 +92,7 @@ public class SettingsNewActivity extends BaseActivity {
                     runOnUiThread(() -> {
                         boolean hasSecondPassword = user.getSecondPassword() != null && !user.getSecondPassword().isEmpty();
                         if (tvSecondPassword != null) {
-                            tvSecondPassword.setText(hasSecondPassword ? "修改二次密码" : "设置二次密码");
+                            tvSecondPassword.setText(hasSecondPassword ? "修改交易密码" : "设置交易密码");
                         }
                     });
                 }

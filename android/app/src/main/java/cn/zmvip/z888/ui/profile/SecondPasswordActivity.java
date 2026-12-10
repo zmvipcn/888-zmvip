@@ -82,12 +82,12 @@ public class SecondPasswordActivity extends BaseActivity {
                         hasSecondPassword = user.getSecondPassword() != null && !user.getSecondPassword().isEmpty();
                         if (hasSecondPassword) {
                             tilCurrentSecondPassword.setVisibility(View.VISIBLE);
-                            tvTitle.setText("修改二次密码");
-                            btnSetSecondPassword.setText("修改二次密码");
+                            tvTitle.setText("修改交易密码");
+                            btnSetSecondPassword.setText("修改交易密码");
                         } else {
                             tilCurrentSecondPassword.setVisibility(View.GONE);
-                            tvTitle.setText("设置二次密码");
-                            btnSetSecondPassword.setText("设置二次密码");
+                            tvTitle.setText("设置交易密码");
+                            btnSetSecondPassword.setText("设置交易密码");
                         }
                     });
                 }
@@ -108,13 +108,13 @@ public class SecondPasswordActivity extends BaseActivity {
         
         if (hasSecondPassword) {
             if (TextUtils.isEmpty(currentSecondPassword) || currentSecondPassword.length() != 6) {
-                Toast.makeText(this, "请输入6位当前二次密码", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "请输入6位当前交易密码", Toast.LENGTH_SHORT).show();
                 return;
             }
         }
         
         if (TextUtils.isEmpty(secondPassword) || secondPassword.length() != 6) {
-            Toast.makeText(this, "请输入6位二次密码", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "请输入6位交易密码", Toast.LENGTH_SHORT).show();
             return;
         }
         
@@ -140,7 +140,7 @@ public class SecondPasswordActivity extends BaseActivity {
                     btnSetSecondPassword.setEnabled(true);
                     
                     if (response.isSuccess()) {
-                        Toast.makeText(this, hasSecondPassword ? "二次密码修改成功" : "二次密码设置成功", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, hasSecondPassword ? "交易密码修改成功" : "交易密码设置成功", Toast.LENGTH_SHORT).show();
                         etCurrentSecondPassword.setText("");
                         etSecondPassword.setText("");
                         etConfirmSecondPassword.setText("");

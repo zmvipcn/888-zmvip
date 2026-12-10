@@ -45,6 +45,11 @@ class Api extends BaseController
         ]);
     }
     
+    protected function verifyTradePassword($user, string $password): array
+    {
+        return (new \app\service\MmTradePasswordService())->verify($user, $password);
+    }
+
     protected function getUserId()
     {
         return Session::get('user_id', 0);
@@ -256,6 +261,9 @@ class Api extends BaseController
             }
         }
         
+        $tradeStatus = (new \app\service\MmTradePasswordService())->status($user);
+        $tradePasswordSet = ($tradeStatus['ok'] ?? false) === true && !empty($tradeStatus['set']);
+
         return $this->jsonSuccess([
             'id' => $user->id,
             'username' => $user->username,
@@ -267,7 +275,8 @@ class Api extends BaseController
             'createdAt' => $user->created_at,
             'signature' => $user->signature,
             'bio' => $user->bio ?? '',
-            'secondPassword' => !empty($user->second_password) ? '1' : ''
+            'secondPassword' => $tradePasswordSet ? '1' : '',
+            'tradePassword' => $tradePasswordSet
         ]);
     }
     
@@ -1068,12 +1077,13 @@ class Api extends BaseController
         }
         
         $user = \app\model\Users::find($userId);
-        if (empty($user->second_password)) {
-            return $this->jsonError('请先设置二次密码！');
+        if (!$user) {
+            return $this->jsonError('用户不存在！');
         }
         
-        if (!password_verify($secondPassword, $user->second_password)) {
-            return $this->jsonError('二次密码错误！');
+        $verify = $this->verifyTradePassword($user, (string) $secondPassword);
+        if (!$verify['ok']) {
+            return $this->jsonError((string) $verify['message']);
         }
         
         $isSelf = ($friendId == $userId);
@@ -1175,8 +1185,13 @@ class Api extends BaseController
         }
         
         $user = Db::table('users')->where('id', $userId)->find();
-        if (!$user || !password_verify($secondPassword, $user['second_password'])) {
-            return $this->jsonError('二次密码错误！');
+        if (!$user) {
+            return $this->jsonError('用户不存在！');
+        }
+
+        $verify = $this->verifyTradePassword($user, (string) $secondPassword);
+        if (!$verify['ok']) {
+            return $this->jsonError((string) $verify['message']);
         }
         
         Db::table('transfers')
@@ -1257,8 +1272,13 @@ class Api extends BaseController
         }
 
         $user = Db::table('users')->where('id', $userId)->find();
-        if (!$user || !password_verify($secondPassword, $user['second_password'])) {
-            return $this->jsonError('二次密码错误！');
+        if (!$user) {
+            return $this->jsonError('用户不存在！');
+        }
+
+        $verify = $this->verifyTradePassword($user, (string) $secondPassword);
+        if (!$verify['ok']) {
+            return $this->jsonError((string) $verify['message']);
         }
 
         Db::table('transfers')->where('id', $transferId)->delete();
@@ -1296,8 +1316,13 @@ class Api extends BaseController
         }
 
         $user = Db::table('users')->where('id', $userId)->find();
-        if (!$user || !password_verify($secondPassword, $user['second_password'])) {
-            return $this->jsonError('二次密码错误！');
+        if (!$user) {
+            return $this->jsonError('用户不存在！');
+        }
+
+        $verify = $this->verifyTradePassword($user, (string) $secondPassword);
+        if (!$verify['ok']) {
+            return $this->jsonError((string) $verify['message']);
         }
 
         Db::table('transfers')->where('id', $transferId)->delete();
@@ -1332,8 +1357,13 @@ class Api extends BaseController
         }
         
         $user = Db::table('users')->where('id', $userId)->find();
-        if (!$user || !password_verify($secondPassword, $user['second_password'])) {
-            return $this->jsonError('二次密码错误！');
+        if (!$user) {
+            return $this->jsonError('用户不存在！');
+        }
+
+        $verify = $this->verifyTradePassword($user, (string) $secondPassword);
+        if (!$verify['ok']) {
+            return $this->jsonError((string) $verify['message']);
         }
         
         Db::table('transfers')
@@ -1375,8 +1405,13 @@ class Api extends BaseController
         }
         
         $user = Db::table('users')->where('id', $userId)->find();
-        if (!$user || !password_verify($secondPassword, $user['second_password'])) {
-            return $this->jsonError('二次密码错误！');
+        if (!$user) {
+            return $this->jsonError('用户不存在！');
+        }
+
+        $verify = $this->verifyTradePassword($user, (string) $secondPassword);
+        if (!$verify['ok']) {
+            return $this->jsonError((string) $verify['message']);
         }
         
         $isSelf = ($transfer['from_user_id'] == $userId && $transfer['to_user_id'] == $userId);
@@ -1403,8 +1438,13 @@ class Api extends BaseController
         }
         
         $user = Db::table('users')->where('id', $userId)->find();
-        if (!$user || !password_verify($secondPassword, $user['second_password'])) {
-            return $this->jsonError('二次密码错误！');
+        if (!$user) {
+            return $this->jsonError('用户不存在！');
+        }
+
+        $verify = $this->verifyTradePassword($user, (string) $secondPassword);
+        if (!$verify['ok']) {
+            return $this->jsonError((string) $verify['message']);
         }
         
         $changeRequest = Db::table('investor_change_requests')
@@ -1457,8 +1497,13 @@ class Api extends BaseController
         }
         
         $user = Db::table('users')->where('id', $userId)->find();
-        if (!$user || !password_verify($secondPassword, $user['second_password'])) {
-            return $this->jsonError('二次密码错误！');
+        if (!$user) {
+            return $this->jsonError('用户不存在！');
+        }
+
+        $verify = $this->verifyTradePassword($user, (string) $secondPassword);
+        if (!$verify['ok']) {
+            return $this->jsonError((string) $verify['message']);
         }
         
         $changeRequest = Db::table('investor_change_requests')
@@ -2024,12 +2069,9 @@ class Api extends BaseController
             return $this->jsonError('用户不存在');
         }
         
-        if (empty($user->second_password)) {
-            return $this->jsonSuccess(null, '无需二次密码');
-        }
-        
-        if (!verifyPassword($secondPassword, $user->second_password)) {
-            return $this->jsonError('二次密码错误');
+        $verify = $this->verifyTradePassword($user, (string) $secondPassword);
+        if (!$verify['ok']) {
+            return $this->jsonError((string) $verify['message']);
         }
         
         return $this->jsonSuccess(null, '验证成功');
@@ -2052,18 +2094,19 @@ class Api extends BaseController
         }
         
         if (!preg_match('/^\d{6}$/', $secondPassword)) {
-            return $this->jsonError('二次密码必须是 6 位纯数字！');
+            return $this->jsonError('交易密码必须是 6 位纯数字！');
         }
         
         if ($secondPassword !== $confirmSecondPassword) {
-            return $this->jsonError('两次输入的二次密码不一致！');
+            return $this->jsonError('两次输入的交易密码不一致！');
         }
         
-        $user->second_password = hashPassword($secondPassword);
-        $user->updated_at = date('Y-m-d H:i:s');
-        $user->save();
+        $result = (new \app\service\MmTradePasswordService())->set($user, $secondPassword);
+        if (!$result['ok']) {
+            return $this->jsonError((string) $result['message']);
+        }
         
-        return $this->jsonSuccess(null, '二次密码设置成功！');
+        return $this->jsonSuccess(null, '交易密码设置成功！');
     }
     
     public function changeSecondPassword(Request $request)
@@ -2083,23 +2126,20 @@ class Api extends BaseController
             return $this->jsonError('用户不存在');
         }
         
-        if (!verifyPassword($currentSecondPassword, $user->second_password)) {
-            return $this->jsonError('当前二次密码错误！');
-        }
-        
         if (!preg_match('/^\d{6}$/', $newSecondPassword)) {
-            return $this->jsonError('新二次密码必须是 6 位纯数字！');
+            return $this->jsonError('新交易密码必须是 6 位纯数字！');
         }
         
         if ($newSecondPassword !== $confirmSecondPassword) {
-            return $this->jsonError('两次输入的新二次密码不一致！');
+            return $this->jsonError('两次输入的新交易密码不一致！');
         }
         
-        $user->second_password = hashPassword($newSecondPassword);
-        $user->updated_at = date('Y-m-d H:i:s');
-        $user->save();
+        $result = (new \app\service\MmTradePasswordService())->set($user, $newSecondPassword, (string) $currentSecondPassword);
+        if (!$result['ok']) {
+            return $this->jsonError((string) $result['message']);
+        }
         
-        return $this->jsonSuccess(null, '二次密码修改成功！');
+        return $this->jsonSuccess(null, '交易密码修改成功！');
     }
     
     protected function getPushGroup()
@@ -4361,7 +4401,7 @@ class Api extends BaseController
         
         $user = Db::table('users')
             ->where('id', $userId)
-            ->field('id, username, real_name, avatar, signature, second_password')
+            ->field('id, username, real_name, avatar, signature')
             ->find();
         
         if (!$user) {
@@ -4374,7 +4414,8 @@ class Api extends BaseController
             'realName' => $user['real_name'],
             'avatar' => $user['avatar'],
             'signature' => $user['signature'],
-            'secondPassword' => $user['second_password']
+            'secondPassword' => '',
+            'tradePassword' => false
         ]);
     }
     
@@ -4800,40 +4841,36 @@ class Api extends BaseController
             $confirmSecondPassword = $request->post('confirm_second_password', '');
             
             if (!validateSecondPassword($secondPassword)) {
-                return $this->jsonError('二次密码必须是 6 位纯数字！');
+                return $this->jsonError('交易密码必须是 6 位纯数字！');
             } elseif ($secondPassword !== $confirmSecondPassword) {
-                return $this->jsonError('两次输入的二次密码不一致！');
+                return $this->jsonError('两次输入的交易密码不一致！');
             }
             
-            $user->second_password = hashPassword($secondPassword);
-            $user->updated_at = date('Y-m-d H:i:s');
-            $user->save();
+            $result = (new \app\service\MmTradePasswordService())->set($user, $secondPassword);
+            if (!$result['ok']) {
+                return $this->jsonError((string) $result['message']);
+            }
             
-            logOperation('set_second_password', 'settings', '设置二次密码');
-            return $this->jsonSuccess(null, '二次密码设置成功！');
+            logOperation('set_second_password', 'settings', '设置交易密码');
+            return $this->jsonSuccess(null, '交易密码设置成功！');
         } elseif ($action === 'change_second_password') {
             $currentSecondPassword = $request->post('current_second_password', '');
             $secondPassword = $request->post('second_password', '');
             $confirmSecondPassword = $request->post('confirm_second_password', '');
             
-            if (empty($user->second_password)) {
-                return $this->jsonError('您还没有设置二次密码！');
-            } elseif (!validateSecondPassword($currentSecondPassword)) {
-                return $this->jsonError('当前二次密码必须是 6 位纯数字！');
-            } elseif (!passwordVerify($currentSecondPassword, $user->second_password)) {
-                return $this->jsonError('当前二次密码不正确！');
-            } elseif (!validateSecondPassword($secondPassword)) {
-                return $this->jsonError('新二次密码必须是 6 位纯数字！');
+            if (!validateSecondPassword($secondPassword)) {
+                return $this->jsonError('新交易密码必须是 6 位纯数字！');
             } elseif ($secondPassword !== $confirmSecondPassword) {
-                return $this->jsonError('两次输入的新二次密码不一致！');
+                return $this->jsonError('两次输入的新交易密码不一致！');
             }
             
-            $user->second_password = hashPassword($secondPassword);
-            $user->updated_at = date('Y-m-d H:i:s');
-            $user->save();
+            $result = (new \app\service\MmTradePasswordService())->set($user, $secondPassword, (string) $currentSecondPassword);
+            if (!$result['ok']) {
+                return $this->jsonError((string) $result['message']);
+            }
             
-            logOperation('change_second_password', 'settings', '修改二次密码');
-            return $this->jsonSuccess(null, '二次密码修改成功！');
+            logOperation('change_second_password', 'settings', '修改交易密码');
+            return $this->jsonSuccess(null, '交易密码修改成功！');
         }
         
         return $this->jsonError('无效的操作');

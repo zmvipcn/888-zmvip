@@ -327,13 +327,13 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <p class="text-muted mb-3">请输入二级密码确认删除操作：</p>
+                <p class="text-muted mb-3">请输入交易密码确认删除操作：</p>
                 <form method="post" id="deleteForm">
                     <input type="hidden" name="action" value="delete_asset">
                     <input type="hidden" name="asset_id" id="delete_asset_id">
                     <input type="hidden" name="csrf_token" value="{$csrf_token}">
                     <div class="mb-3">
-                        <input type="password" class="form-control" name="password" id="delete_password" placeholder="请输入二级密码" required>
+                        <input type="password" class="form-control" name="password" id="delete_password" placeholder="请输入交易密码" required>
                     </div>
                 </form>
             </div>

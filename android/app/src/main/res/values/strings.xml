@@ -11,7 +11,7 @@
     <string name="login_title">登录</string>
     <string name="login_username_hint">请输入账号/手机号/邮箱</string>
     <string name="login_password_hint">请输入密码</string>
-    <string name="login_second_password_hint">请输入二次密码</string>
+    <string name="login_second_password_hint">请输入交易密码</string>
     <string name="login_button">登录</string>
     <string name="login_remember">记住密码</string>
     <string name="login_forgot_password">忘记密码？</string>
@@ -118,7 +118,7 @@
     <string name="settings_email">邮箱</string>
     <string name="settings_avatar">头像</string>
     <string name="settings_password">修改密码</string>
-    <string name="settings_second_password">二次密码</string>
+    <string name="settings_second_password">交易密码</string>
     
     <string name="feedback_title">反馈标题</string>
     <string name="feedback_content">反馈内容</string>

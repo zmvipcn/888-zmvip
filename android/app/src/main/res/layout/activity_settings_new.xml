@@ -171,7 +171,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:layout_marginStart="16dp"
-                    android:text="设置二次密码"
+                    android:text="设置交易密码"
                     android:textSize="16sp"
                     android:textColor="@color/text_primary" />
                 

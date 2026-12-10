@@ -11,6 +11,7 @@ use app\model\Users;
 use app\service\VerificationCodeService;
 use app\service\MmAuthService;
 use app\service\MmOpenApiService;
+use app\service\MmTradePasswordService;
 
 class Settings extends BaseController
 {
@@ -236,16 +237,17 @@ class Settings extends BaseController
                 $confirmSecondPassword = $this->request->post('confirm_second_password', '');
                 
                 if (!validateSecondPassword($secondPassword)) {
-                    $error = '二次密码必须是 6 位纯数字！';
+                    $error = '交易密码必须是 6 位纯数字！';
                 } elseif ($secondPassword !== $confirmSecondPassword) {
-                    $error = '两次输入的二次密码不一致！';
+                    $error = '两次输入的交易密码不一致！';
                 } else {
-                    $user->second_password = hashPassword($secondPassword);
-                    $user->updated_at = date('Y-m-d H:i:s');
-                    $user->save();
-                    
-                    logOperation('set_second_password', 'settings', '设置二次密码');
-                    $success = '二次密码设置成功！';
+                    $result = (new MmTradePasswordService())->set($user, $secondPassword);
+                    if (($result['ok'] ?? false) !== true) {
+                        $error = (string) ($result['message'] ?? '交易密码设置失败');
+                    } else {
+                        logOperation('set_second_password', 'settings', '设置交易密码');
+                        $success = '交易密码设置成功！';
+                    }
                 }
                 
             } elseif ($action === 'change_second_password') {
@@ -253,29 +255,31 @@ class Settings extends BaseController
                 $newSecondPassword = $this->request->post('new_second_password', '');
                 $confirmSecondPassword = $this->request->post('confirm_second_password', '');
                 
-                if (!verifyPassword($currentSecondPassword, $user->second_password)) {
-                    $error = '当前二次密码错误！';
-                } elseif (!validateSecondPassword($newSecondPassword)) {
-                    $error = '新二次密码必须是 6 位纯数字！';
+                if (!validateSecondPassword($newSecondPassword)) {
+                    $error = '新交易密码必须是 6 位纯数字！';
                 } elseif ($newSecondPassword !== $confirmSecondPassword) {
-                    $error = '两次输入的新二次密码不一致！';
+                    $error = '两次输入的新交易密码不一致！';
                 } else {
-                    $user->second_password = hashPassword($newSecondPassword);
-                    $user->updated_at = date('Y-m-d H:i:s');
-                    $user->save();
-                    
-                    logOperation('change_second_password', 'settings', '修改二次密码');
-                    $success = '二次密码修改成功！';
+                    $result = (new MmTradePasswordService())->set($user, $newSecondPassword, (string) $currentSecondPassword);
+                    if (($result['ok'] ?? false) !== true) {
+                        $error = (string) ($result['message'] ?? '交易密码修改失败');
+                    } else {
+                        logOperation('change_second_password', 'settings', '修改交易密码');
+                        $success = '交易密码修改成功！';
+                    }
                 }
             }
         }
         
         $currentUser = getCurrentUser();
+        $tradeStatus = (new MmTradePasswordService())->status($user);
+        $tradePasswordSet = ($tradeStatus['ok'] ?? false) === true && !empty($tradeStatus['set']);
         
         View::assign([
             'pageTitle' => $pageTitle,
             'currentUser' => $currentUser,
             'user' => $user,
+            'tradePasswordSet' => $tradePasswordSet,
             'success' => $success,
             'error' => $error,
             'site_name' => SITE_NAME,

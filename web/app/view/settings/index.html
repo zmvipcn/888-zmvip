@@ -155,26 +155,26 @@
     <div class="col-lg-6 mb-4">
         <div class="card">
             <div class="card-header">
-                <h5 class="mb-0"><i class="bi bi-shield-lock"></i> 二次密码</h5>
+                <h5 class="mb-0"><i class="bi bi-shield-lock"></i> 交易密码</h5>
             </div>
             <div class="card-body">
-                {if condition="empty($user['second_password'])"}
+                {if condition="!$tradePasswordSet"}
                 <form method="post">
                     <input type="hidden" name="action" value="set_second_password">
                     <input type="hidden" name="csrf_token" value="{$csrf_token}">
                     <div class="alert alert-info">
-                        <i class="bi bi-info-circle"></i> 二次密码用于资金操作的安全验证，请设置 6 位纯数字密码
+                        <i class="bi bi-info-circle"></i> 交易密码用于资金操作的安全验证，请设置 6 位纯数字密码
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">设置二次密码</label>
+                        <label class="form-label">设置交易密码</label>
                         <input type="password" class="form-control" name="second_password" maxlength="6" placeholder="6位数字" required>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">确认二次密码</label>
+                        <label class="form-label">确认交易密码</label>
                         <input type="password" class="form-control" name="confirm_second_password" maxlength="6" placeholder="再次输入" required>
                     </div>
                     <button type="submit" class="btn btn-success w-100">
-                        <i class="bi bi-shield-check"></i> 设置二次密码
+                        <i class="bi bi-shield-check"></i> 设置交易密码
                     </button>
                 </form>
                 {else}
@@ -182,19 +182,19 @@
                     <input type="hidden" name="action" value="change_second_password">
                     <input type="hidden" name="csrf_token" value="{$csrf_token}">
                     <div class="mb-3">
-                        <label class="form-label">当前二次密码</label>
+                        <label class="form-label">当前交易密码</label>
                         <input type="password" class="form-control" name="current_second_password" maxlength="6" required>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">新二次密码</label>
+                        <label class="form-label">新交易密码</label>
                         <input type="password" class="form-control" name="new_second_password" maxlength="6" required>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">确认新二次密码</label>
+                        <label class="form-label">确认新交易密码</label>
                         <input type="password" class="form-control" name="confirm_second_password" maxlength="6" required>
                     </div>
                     <button type="submit" class="btn btn-warning w-100">
-                        <i class="bi bi-shield-lock"></i> 修改二次密码
+                        <i class="bi bi-shield-lock"></i> 修改交易密码
                     </button>
                 </form>
                 {/if}

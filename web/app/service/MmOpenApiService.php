@@ -128,6 +128,36 @@ class MmOpenApiService
         return $this->request('GET', '/app/latest?platform=' . $platform);
     }
 
+    public function wallet(string $token): array
+    {
+        if ($token === '') {
+            return ['ok' => false, 'http_code' => 0, 'message' => '缺少用户中心登录令牌，请重新登录', 'data' => null];
+        }
+        return $this->internal('GET', '/wallet', null, $token);
+    }
+
+    public function verifyTradePassword(string $token, string $password): array
+    {
+        if ($token === '') {
+            return ['ok' => false, 'http_code' => 0, 'message' => '缺少用户中心登录令牌，请重新登录', 'data' => null];
+        }
+        return $this->internal('POST', '/wallet/trade-password/verify', [
+            'password' => $password,
+        ], $token);
+    }
+
+    public function setTradePassword(string $token, string $newPassword, string $oldPassword = ''): array
+    {
+        if ($token === '') {
+            return ['ok' => false, 'http_code' => 0, 'message' => '缺少用户中心登录令牌，请重新登录', 'data' => null];
+        }
+        $body = ['new_password' => $newPassword];
+        if ($oldPassword !== '') {
+            $body['old_password'] = $oldPassword;
+        }
+        return $this->internal('PUT', '/wallet/trade-password', $body, $token);
+    }
+
     public function logout(string $token): array
     {
         if ($token === '') {

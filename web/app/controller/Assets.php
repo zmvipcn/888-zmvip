@@ -142,9 +142,10 @@ class Assets extends BaseController
                 
                 if ($assetId > 0) {
                     $user = Db::table('users')->where('id', $userId)->find();
+                    $verify = $user ? (new \app\service\MmTradePasswordService())->verify($user, (string) $password) : ['ok' => false, 'message' => '用户不存在！'];
                     
-                    if (!$user || !password_verify($password, $user['second_password'])) {
-                        $error = '二级密码错误，无法删除记录！';
+                    if (!$verify['ok']) {
+                        $error = (string) $verify['message'];
                     } else {
                         Db::table('daily_assets')
                             ->where('id', $assetId)

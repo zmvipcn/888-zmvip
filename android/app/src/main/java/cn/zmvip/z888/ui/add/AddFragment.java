@@ -510,7 +510,7 @@ public class AddFragment extends Fragment {
         }
         
         if (TextUtils.isEmpty(secondPassword)) {
-            Toast.makeText(requireContext(), "请输入二次密码", Toast.LENGTH_SHORT).show();
+            Toast.makeText(requireContext(), "请输入交易密码", Toast.LENGTH_SHORT).show();
             return;
         }
         

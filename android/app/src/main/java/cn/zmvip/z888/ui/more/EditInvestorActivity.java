@@ -124,7 +124,7 @@ public class EditInvestorActivity extends BaseActivity {
         }
         
         if (TextUtils.isEmpty(secondPassword)) {
-            Toast.makeText(this, "请输入二次密码", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "请输入交易密码", Toast.LENGTH_SHORT).show();
             return;
         }
         
